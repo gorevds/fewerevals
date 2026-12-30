@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AuditList · Release check</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f5f6f7;color:#15293e;font:15px/1.49 system-ui,sans-serif}
+header{background:#10263b;color:white}header>div,main{max-width:1260px;margin:auto;padding:21px 34px}
+header>div,.row{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+.logo{display:flex;align-items:center;gap:12px;font-size:23px;font-weight:700;letter-spacing:-.7px}.logo i{display:flex;gap:4px;align-items:end}
+.logo i b{height:13px;width:6px;border-radius:4px;background:#58d4bd}.logo b:nth-child(2){height:24px}.logo b:nth-child(3){height:18px}
+small,.small{font-size:13px;color:#516779}header small{color:#abd2df}
+h1,h2,p{margin:0}h1{font-size:clamp(25px,3vw,34px);line-height:1.2;letter-spacing:-1px;margin-bottom:5px}
+h2{font-size:18px;letter-spacing:-.35px}main{padding-top:30px}
+#layout{display:grid;grid-template-columns:286px minmax(0,1fr);gap:22px;margin-top:24px}
+.box{padding:21px;background:white;border-radius:14px;border:1px solid #dfe5e9;box-shadow:0 2px 3px #162c4204}
+aside{align-self:start}label{display:block;font-weight:600;font-size:13px;margin:12px 0 0}
+input,select,button{font:inherit;border:1px solid #c9d4db;border-radius:7px;background:white;color:#163548;padding:10px 11px;max-width:100%}
+input,select{width:100%;margin-top:5px;font-weight:400;font-size:14px}input[type=checkbox]{width:auto;margin:0 6px 0 0;accent-color:#147664}
+input[type=file]{padding:6px;font-size:12px}button{font-weight:600;cursor:pointer}button:hover{background:#e8f4f3}
+button.primary{background:#016b5b;color:white;border:0;width:100%;padding:12px;margin:18px 0 10px}button.primary:hover{background:#025447}
+button:disabled{opacity:.55;cursor:progress}button#configured{width:100%;margin-bottom:10px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+#result{min-width:0}#result>.box{margin-bottom:16px}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:18px}
+.stats>div{border-left:3px solid #dfebe8;padding:1px 12px}.num{font-size:clamp(20px,2.4vw,30px);letter-spacing:-1px;font-weight:650;font-variant-numeric:tabular-nums}
+.state{font-weight:700;font-size:13px;padding:5px 10px;border-radius:6px;color:#116150;background:#e2f5ef}
+.bad{background:#fff0eb;color:#ad4229}.wait{background:#fff3ce;color:#8b5a00}
+.scroll{overflow:auto;max-height:430px;margin-top:10px}table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:14px;white-space:nowrap}
+th,td{text-align:right;border-bottom:1px solid #e8edef;padding:9px 10px}
+th:first-child,td:first-child{text-align:left;padding-left:0}th{font-size:12px;color:#54697c;position:sticky;top:0;background:white;z-index:1}
+.bar{min-width:75px;display:block;background:#edf2f4;border-radius:5px;overflow:hidden}.bar b{display:block;height:8px;background:#168374}.bar b.risk{background:#537bc1}
+.note{font-size:13px;color:#526777;margin-top:14px;overflow-wrap:anywhere}#notice{color:#a5361e;max-width:800px}
+[hidden]{display:none!important}.compact{font-size:13px;padding:7px 12px}#layout.solo{display:block}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:430px;overflow:auto}
+@media(max-width:850px){header>div,main{padding:16px}#layout{display:block}.box{padding:16px}aside{margin-bottom:14px}.stats>div{padding:0 7px}.stats{gap:4px}.num{font-size:21px}header small{font-size:11px}}
+</style></head>
+<body><header><div><div class="logo"><i><b></b><b></b><b></b></i>AuditList</div><small id="local">Local workspace · Offline by default</small></div></header>
+<main><div class="row"><div><h1>Release check</h1><p class="small" id="sub">Compare models, locate losses and count the evaluations needed.</p></div>
+<button id="download" disabled>Save JSON</button></div>
+<div id="layout"><aside class="box" id="form"><h2>Evaluation setup</h2>
+<label>Data source<select id="format"><option value="demo">Demo · 42 tasks × 50 trials</option><option>csv</option><option>json</option><option>jsonl</option><option>promptfoo</option><option>langsmith</option><option>braintrust</option><option>inspect</option><option>reliagate</option></select></label>
+<div id="upload" hidden><label>Combined file or baseline<input id="before" type="file"></label><label>Candidate export, if separate<input id="after" type="file"></label><label>Score key, if multiple<input id="score" placeholder="correctness"></label>
+<p class="note">Combined CSV columns: task, id, old, candidate. Use two files for platform exports. Grades must be 0 or 1. Inspect accepts JSON here.</p></div>
+<label>Outcome<select id="mode"><option value="repeated">Drop in successful trials</option><option value="paired">Lost previously correct items</option></select></label>
+<label>Policy<select id="rule"><optgroup label="Exact list"><option value="adaptive">Adaptive batches</option><option value="guard">Guard · flag either loss</option><option value="dual">Dual · separate both losses</option><option value="minimax">Minimax</option><option value="static">Preplanned batches</option><option value="exact">Exact prefix</option><option value="full">Full roster (paired: old wins)</option></optgroup><optgroup label="Statistical list"><option value="one-look">One look</option><option value="fixed">Bonferroni</option><option value="hochberg">Hochberg</option><option value="closed">Closed Simes</option></optgroup></select></label>
+<div class="two"><label>Loss count<input id="drop" type="number" min="1" value="15"></label><label>Order cap<input id="orders" type="number" min="1" max="10" value="5"></label>
+<label>First price %<input id="rate" type="number" min="0" max="100" value="50"></label><label>Risk %<input id="risk" type="number" value="1" min="0.000001" step="any" max="99"></label></div>
+<label><input id="matrix" type="checkbox" checked>Compare threshold policies</label>
+<label><input id="repeat" type="checkbox">Test 20 orders on this bank</label>
+<button class="primary" id="run">Run comparison</button>
+<button id="configured" hidden>Run configured project</button>
+<p class="note">Files stay on this machine. Uploaded results are replays. The demo uses a fixed order and simulated prices. Risk applies only to statistical policies. Only batch policies use the order cap.</p></aside>
+<div id="result"><p id="notice" role="alert"></p><div id="view" aria-live="polite"></div></div></div></main>
+<script>
+const init=JSON.parse(__INIT__);
+const $=id=>document.getElementById(id);
+let last=null;
+const el=(tag,txt='',cls='')=>{let n=document.createElement(tag);if(txt!==null)n.textContent=txt;if(cls)n.className=cls;return n};
+const fmt=x=>x==null?'—':Number(x).toLocaleString('en-US',{maximumFractionDigits:4});
+function grid(root,headers,rows){
+ const t=el('table'),wrap=el('div','','scroll'),hd=t.createTHead().insertRow(),body=t.createTBody();
+ headers.forEach(v=>hd.append(el('th',v)));for(const cells of rows){let line=body.insertRow();for(const v of cells){let c=line.insertCell(); if(v instanceof Node)c.append(v);else c.textContent=v}}wrap.append(t);root.append(wrap)
+}
+function render(r){
+ last=r;$('download').disabled=false;
+ const view=$('view');view.replaceChildren();
+ function card(title){const b=el('section','','box');b.style.marginBottom='16px';view.append(b);let h=el('div','','row');h.append(el('h2',title));b.append(h);return b}
+ if(r.tasks&&r.rule){
+ let a=card(r.rule+' · '+(r.replay?'archived grades':'on-demand grades'));
+ let d=r.decision;a.firstChild.append(el('span',d,'state '+(d==='FAIL'?'bad':d==='PASS'?'':'wait')));
+ const stats=el('div','','stats');a.append(stats);
+ for(let [key,val] of [['Grades read',fmt(r.calls)],['Waves',fmt(r.rounds)],['Flagged',r.regressions?fmt(r.regressions.length):'—']]){
+  const block=el('div');block.append(el('small',key),el('div',val,'num'));stats.append(block)}
+ let note=r.reason||(r.target==='guard'?'Any formerly perfect task that now fails is also flagged. The comparison below checks the threshold alone.':r.target==='dual'?'Exact union. Threshold losses: '+r.threshold_regressions.length+'. Previously perfect tasks with failures: '+r.consistency_losses.length+'. The comparison below checks the threshold alone.':r.target==='finite-list'?'Exact for the supplied grades and threshold.':r.target==='statistical-list'?'Statistical exclusions can hide true losses.':'Sequential monitor. Some tasks may remain undecided.');
+ if(r.order==='replay'&&r.target==='statistical-list')note+=' Fixed replay order. No prospective risk claim.';
+ if(r.drop!=null)note+=' Loss threshold '+r.drop+'. Eligible slots: '+fmt(r.eligible)+' of '+fmt(r.enrolled)+'.';if(r.replay)note+=' Completed exports have already been paid for.';
+ if(r.comparison_warning)note+=' Comparison unavailable. '+r.comparison_warning;
+ if(r.flat_census!=null)note+=' Modeled bill '+fmt(r.flat_units)+' units vs '+fmt(r.flat_census)+' for a single full order.';
+ if(r.latency_sum_ms!=null)note+=' Total request time '+fmt(r.latency_sum_ms)+' ms.';
+ if(r.cost!=null)note+=' Modeled charge '+fmt(r.cost)+'.';
+ a.append(el('p',note,'note'));
+ }
+ if(r.sensitivity){
+   const z=r.sensitivity,c=card('How much does trial order matter?');
+   grid(c,['Policy','Lowest bill','Mean','Highest','Full order','Cheaper','Costlier','With misses'],[[z.rule,fmt(z.minimum),fmt(z.mean),fmt(z.maximum),fmt(z.census),z.cheaper,z.more_expensive,z.missed_orders]]);
+   c.append(el('p','Counts across '+z.repeats+' permutations of the same grades. These are replay checks on one bank. They cannot forecast risk on future releases.','note'));
+ }
+ if(r.comparison){
+  const c=card('Which policy used fewer grades?'),full=r.comparison[0].calls;
+  grid(c,['Policy','Grades','Volume','Waves','Bill change','Missed'],r.comparison.map(v=>{
+   let bar=el('span','','bar'),ink=el('b','',v.target==='finite-list'?'':'risk');ink.style.width=(100*v.calls/(full||1))+'%';bar.append(ink);
+   return [v.rule,fmt(v.calls),bar,v.rounds,v.flat_saving==null?'—':(-100*v.flat_saving).toFixed(2)+'%',v.missed==null?'—':v.missed.length]}));
+  c.append(el('p','Green shows exact policies. Blue shows statistical policies. Bill change uses a flat unit price and the selected first-wave discount. Misses are observed on this order only.','note'));
+ }
+ if(r.tasks&&r.rule){
+  const c=card('Task evidence'),b=el('button','Only flagged','compact');c.firstChild.append(b);
+  let flags=false;function fill(){let body=c.querySelector('.scroll');if(body)body.remove();
+  let items=Object.entries(r.tasks).sort((a,b)=>Number((r.regressions||r.verified_so_far)?.includes(b[0]))-Number((r.regressions||r.verified_so_far)?.includes(a[0])));
+  grid(c,['Task','Status','Old wins','Read','New wins','Failures','Threshold'],items.filter(([t,x])=>!flags||(r.regressions||r.verified_so_far)?.includes(t)).map(([t,x])=>[t,x.status,x.old+' / '+x.n,x.observed,x.successes,x.failures,x.threshold??'n/a']))}
+  b.onclick=()=>{flags=!flags;b.textContent=flags?'Show all':'Only flagged';fill()};fill();
+ } else if(!r.comparison){card('Paired comparison · '+r.decision).append(el('pre',JSON.stringify(r,null,2)))}
+}
+$('download').onclick=()=>{const a=el('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(last,null,2)],{type:'application/json'}));a.download='auditlist.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};
+async function asfile(id){const f=$(id).files[0];if(!f)return null;if(f.size>10500000)throw Error('Use CLI for large files');return await new Promise((ok,no)=>{const reader=new FileReader();reader.onload=()=>ok(reader.result.split(',')[1]);reader.onerror=no;reader.readAsDataURL(f)})}
+async function run(configured){
+ if(configured&&init.live&&!confirm('Send the configured live requests? This may incur charges.'))return;
+ $('notice').textContent='';$('run').disabled=$('configured').disabled=$('download').disabled=true;$('run').textContent='Running…';$('view').replaceChildren();
+ try{
+  const data=configured?{configured:true,confirm:init.live}:{format:$('format').value,rule:$('rule').value,mode:$('mode').value,drop:+$('drop').value,orders:+$('orders').value,first_rate:+$('rate').value/100,beta:+$('risk').value/100,compare:$('matrix').checked,sensitivity:$('repeat').checked,seed:7,score_key:$('score').value,before:await asfile('before'),after:await asfile('after')};
+  if(!configured&&data.format!=='demo'&&!data.before)throw Error('Choose a baseline or combined file');
+  const response=await fetch('run',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});const result=await response.json();if(!response.ok)throw Error(result.error||'Run failed');render(result)
+ }catch(e){$('notice').textContent=e.message}finally{$('run').disabled=false;$('configured').disabled=false;$('run').textContent='Run comparison'}
+}
+$('format').onchange=()=>{$('upload').hidden=$('format').value==='demo';$('drop').value=$('upload').hidden?15:1;$('rate').value=$('upload').hidden?50:100};
+$('run').onclick=()=>run(false);$('configured').onclick=()=>run(true);
+if(init.report){$('form').hidden=true;$('layout').className='solo';$('local').textContent='Portable report';render(init.report)}
+else{$('configured').hidden=!init.configured;if(init.live){$('configured').textContent='Run live project';$('local').textContent='Live project enabled'}run(false)}
+</script></body></html>

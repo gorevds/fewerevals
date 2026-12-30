@@ -1,0 +1,23 @@
+name: AuditList
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install bundled library
+        run: python -m pip install --no-index --no-deps __ROOT__/vendor/auditlist_research-*.whl
+      - name: Check release (offline)
+        run: auditlist run --config __ROOT__/auditlist.json -o result.json --junit result.xml --html result.html
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: audit-results
+          path: result.*

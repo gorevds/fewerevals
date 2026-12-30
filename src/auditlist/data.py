@@ -1,0 +1,180 @@
+"""Join complete experiment exports without relying on row order."""
+
+import csv
+import json
+from pathlib import Path
+from importlib import import_module
+
+FORMATS = (
+    "auto",
+    "csv",
+    "json",
+    "jsonl",
+    "promptfoo",
+    "braintrust",
+    "langsmith",
+    "inspect",
+    "reliagate",
+)
+
+
+def strict_json(text):
+    def unique(pairs):
+        obj = {}
+        for k, v in pairs:
+            if k in obj:
+                raise ValueError("Repeated JSON key")
+            obj[k] = v
+        return obj
+
+    def reject(s):
+        raise ValueError("Invalid JSON number")
+
+    obj = json.loads(text, object_pairs_hook=unique, parse_constant=reject)
+    json.dumps(obj, allow_nan=False)
+    return obj
+
+
+def bit(v):
+    if type(v) is not int or v not in (0, 1):
+        raise ValueError("A grade must be integer 0 or 1")
+    return v
+
+
+def key(row):
+    if not isinstance(row, dict):
+        raise ValueError("Expected objects with task and id")
+    values = (row.get("task"), row.get("id"))
+    if not all(
+        isinstance(s, str) and s and s == s.strip() and s.isprintable() for s in values
+    ):
+        raise ValueError("Require printable, unpadded task and id strings")
+    return values
+
+
+def index(rows):
+    out = {}
+    for row in rows:
+        k = key(row)
+        if k in out:
+            raise ValueError("Duplicate (task,id) pair")
+        out[k] = dict(row)
+    if not out:
+        raise ValueError("Empty evaluation")
+    return out
+
+
+def pair(old_records, new_records):
+    old, new = index(old_records), index(new_records)
+    if old.keys() != new.keys():
+        raise ValueError("Mismatched experiment rosters")
+    result = []
+    for k, a in old.items():
+        b = new[k]
+        for col in ("expected", "input"):
+            if (
+                col in a
+                and col in b
+                and json.dumps(a[col], sort_keys=True, allow_nan=False)
+                != json.dumps(b[col], sort_keys=True, allow_nan=False)
+            ):
+                raise ValueError(f"{col} changed for a matched ID")
+        r = {c: a[c] for c in ("task", "id", "input", "expected") if c in a}
+        r.update(old=bit(a.get("score")), candidate=bit(b.get("score")))
+        r.update(
+            {
+                col: b[col]
+                for col in ("input_tokens", "output_tokens", "latency_ms", "cost")
+                if col in b
+            }
+        )
+        result.append(r)
+    return result
+
+
+def load(path, format="auto", *, score_key=None, task=None):
+    """Load a case bank or one platform's experiment for pair()."""
+    path = Path(path)
+    if format == "auto":
+        format = path.suffix.lower().lstrip(".")
+        if format == "eval":
+            format = "inspect"
+    if format not in FORMATS or format == "auto":
+        raise ValueError("Specify a supported format")
+    if format not in ("csv", "json", "jsonl", "reliagate"):
+        name = "inspect_ai" if format == "inspect" else format
+        return import_module(f".connectors.{name}", __package__).load(
+            path, score_key=score_key, task=task
+        )
+    with path.open(encoding="utf-8-sig", newline="") as f:
+        if format == "csv":
+            reader = csv.DictReader(f, strict=True)
+            if not reader.fieldnames or len(set(reader.fieldnames)) != len(
+                reader.fieldnames
+            ):
+                raise ValueError("Missing or repeated CSV headers")
+            rows = list(reader)
+            for row in rows:
+                if None in row or None in row.values():
+                    raise ValueError("Inconsistent CSV width")
+                for c in ("old", "candidate", "score", score_key):
+                    if c in row and row[c] in ("0", "1"):
+                        row[c] = int(row[c])
+                for c, t in (
+                    ("cost", float),
+                    ("latency_ms", float),
+                    ("input_tokens", int),
+                    ("output_tokens", int),
+                ):
+                    if c in row:
+                        row[c] = t(row[c])
+        elif format == "json":
+            rows = strict_json(f.read())
+        else:
+            rows = [strict_json(line) for line in f if line.strip()]
+    if not isinstance(rows, list) or any(not isinstance(z, dict) for z in rows):
+        raise ValueError("Expected an array of cases")
+    for row in rows:
+        if format == "reliagate":
+            if (
+                type(row.get("success")) is not bool
+                or type(row.get("attempt")) is not int
+                or row["attempt"] < 0
+                or not isinstance(row.get("metadata", {}), dict)
+            ):
+                raise ValueError("Require decided Reliagate trial records")
+            row.update(
+                task=row["task_id"], id=str(row["attempt"]), score=int(row["success"])
+            )
+        if task is not None:
+            row["task"] = task
+        if score_key is not None:
+            if "candidate" in row or "old" in row:
+                raise ValueError("Use score_key only with single-experiment exports")
+            row["score"] = bit(row.get(score_key))
+    return list(index(rows).values())
+
+
+def demo():
+    """Thirty good cases, ten borderline ones and two clear drops, no network."""
+    cases = []
+    for i in range(42):
+        nbad = (
+            [0, 1, 2, 4, 0][i % 5]
+            if i < 30
+            else 10 + (i % 5)
+            if i < 40
+            else 17 + 2 * (i - 40)
+        )
+        for j in range(50):
+            cases.append(
+                dict(
+                    task=f"case-{i + 1:02d}",
+                    id=str(j + 1),
+                    input=f"Item {i + 1}/{j + 1}",
+                    expected="ok",
+                    old=1,
+                    candidate=int((j * 17 + i * 3) % 50 >= nbad),
+                )
+            )
+    return cases

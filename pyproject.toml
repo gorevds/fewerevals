@@ -1,0 +1,29 @@
+[build-system]
+requires = ["setuptools>=65","wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "auditlist-research"
+version = "2.0.0rc1"
+description = "Budgeted AI regression checks for paired items and repeated trials"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = []
+[project.scripts]
+auditlist = "auditlist.cli:main"
+auditlist-csv = "auditlist.dispatch:main"
+[project.optional-dependencies]
+langsmith = ["langsmith>=0.18.4,<0.19"]
+braintrust = ["braintrust>=0.59,<0.60"]
+inspect = ["inspect-ai>=0.3.299,<0.4"]
+platforms = ["langsmith>=0.18.4,<0.19","braintrust>=0.59,<0.60","inspect-ai>=0.3.299,<0.4"]
+comparison = ["agentassay==0.2.3","reliagate==0.2.0"]
+chains = ["langchain-core==1.9.8","llama-index-core==0.14.26"]
+test = ["pytest>=8"]
+[tool.setuptools.packages.find]
+where = ["src"]
+[tool.setuptools.package-data]
+auditlist = ["*.html","*.json","*.yml"]
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]

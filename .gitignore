@@ -1,0 +1,12 @@
+.local/
+__pycache__/
+*.egg-info/
+*.state
+*.state.lock/
+.venv/
+.env
+build/
+dist/
+*.zip
+.pytest_cache/
+.ruff_cache/

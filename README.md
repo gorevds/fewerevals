@@ -1,0 +1,88 @@
+# AuditList 2.0.0rc1
+
+Check a model, prompt or agent update against a frozen bank. Identify affected tasks, put a ceiling on new evaluations and stop once the selected decision is known. This private research candidate ships with a local interface, Python API, command line, tests and reproducible comparisons.
+
+## First run
+
+1. From the repository root, enter `tools/auditlist`. Open [Demo.html](Demo.html) locally for a saved example without installing anything.
+2. With Python 3.10+ installed, open **Start.cmd** on Windows or **Start.command** on macOS. On Linux, or if your system blocks launchers, run `python3 start.py` in this folder. The panel runs on a private loopback URL until you stop the terminal. The core needs no external packages.
+3. The demo deliberately fails on **case-41** and **case-42**. Choose CSV and select [cases.csv](examples/quickstart/cases.csv). Set **Loss count** to 2 and run. The decision is PASS. Change the count to 1 and run again. A previously correct answer now fails, so the decision is FAIL.
+4. Save JSON or use the CLI to produce HTML and JUnit. The dashboard can repeat an evaluation on 20 different orders of the same observations. Rerunning archived grades never changes what was already billed.
+
+Run the first two commands in `tools/auditlist` with Python 3.10 or later. They work offline. For the optional installation and CI example, build the wheel from this checkout first. The build may download packaging tools. The Git repository excludes compiled packages.
+
+```sh
+python start.py doctor
+python start.py run --config examples/quickstart/auditlist.json -o result.json --html result.html --junit result.xml
+python -m pip wheel --no-deps . -w dist
+python -m pip install --no-index --no-deps dist/auditlist_research-2.0.0rc1-py3-none-any.whl
+auditlist init evals --ci
+auditlist run --config evals/auditlist.json
+```
+
+To add the check to another repository after building the wheel, run `python /path/to/tools/auditlist/start.py init evals --ci` **from its root**. This creates a workflow, a vendored wheel, sample data and local settings. Replace sample data before relying on the check. Generation creates files locally. The workflow runs only if you choose to add it to your repository and trigger it. Its example uses archived grades. The workflow uploads task-level artifacts to the repository's Actions storage. Review access and retention before enabling it. For another CI system use `auditlist run` and collect its JUnit report. Exit codes are 0 for PASS, 1 for FAIL, 2 for an inconclusive result, invalid input or infrastructure error. Diagnostic reports without a decision use 0 for successful execution.
+
+## Existing evaluations
+
+Combined CSV, JSON arrays and JSON Lines use `task,id,old,candidate`. Use unique, stable string IDs per task and integer grades 0 or 1. Optional columns include `input`, `expected`, `cost`, `latency_ms`, `input_tokens` and `output_tokens`. Two exports can instead each contain a `score`. Matching uses task and ID, verifies available inputs and references and refuses missing or duplicate matches. Check the original roster and grader version separately. Two incomplete exports may share an omission.
+
+| Question | Rule | Output |
+|---|---|---|
+| Did a task lose at least d successes? | `adaptive` by default | Exact list on this bank. Up to three orders by default. |
+| Which previously perfect tasks suffered even one failure? | `dual` | The threshold list and the consistency list, with their union as the blocking decision. |
+| Is either condition true? | `guard` | Only the union. A first failure resolves a formerly perfect task. |
+| Can we plan without a distributional forecast? | `minimax` | Exact list. The calendar limits worst excess cost against resolution depth. |
+| Can we precommit all order sizes? | `static` | Exact list using a forecast fixed before reading grades. |
+| Can we request again as often as needed? | `exact` | Exact list using the required row prefixes. No order cap. |
+| What if we read everything? | `full` | One order across the chosen roster. |
+| Is a statistical exclusion acceptable? | `one-look`, `fixed`, `hochberg`, `closed` | Specify `--beta` explicitly. Only physically verified losses enter the list. Excluded rows can hide real losses. |
+| Does the sample support a change in rates? | `compare`, `sprt`, `paired`, `precision` | [Different sampling questions](docs/statistics.md). A monitor may end inconclusive. |
+
+`--mode repeated` counts the **net** drop in successes on equal-sized rows. `--mode paired` counts newly failed items among previous successes only. Even `full` only checks old wins in that mode. `--drop` is an absolute count per task. The `paired` sequential **rule** is a separate test on matched trials run with `--mode repeated`. An empty roster or no eligible threshold task stops the run. Dynamic planning is limited to 200 trials per eligible task and 20 orders. Use `exact` or `minimax` on larger rows.
+
+```sh
+auditlist run old.json --new new.json --format braintrust --score-key exact --mode paired --drop 1
+auditlist run grades.csv --rule dual --drop 15 --orders 3 --first-rate 0.5
+auditlist compare grades.csv -k 3
+auditlist sensitivity grades.csv --rule guard --drop 15 --repeats 20
+auditlist benchmark grades.csv --drop 15 --orders 3 --first-rate 0.5 --html prices.html
+```
+
+`benchmark` uses one matched replay order to compare nine threshold rules. `sensitivity` varies the order for the selected rule. The order counts describe this bank only. Choose the decision, thresholds, model, intended roster, grader, order budget and risk allowance before testing new data.
+
+## Connect an existing application
+
+```python
+from auditlist import load, run
+from auditlist.connectors import chains
+
+def check(my_chain):
+    return run(load("examples/quickstart/cases.csv"),
+               candidate=chains.candidate(my_chain, grader="exact"),
+               mode="paired", drop=1, rule="adaptive", orders=3,
+               workers=1, max_calls=10)
+```
+
+A callback sees the case without the grades. Return an integer 0 or 1 or a dictionary with `score` and optionally measurements. Avoid sharing state across trials. Use the same frozen grader for the baseline and the candidate. A callback can have external effects.
+
+| Integration | First step |
+|---|---|
+| LangChain, LlamaIndex, Python callable | Supply an existing [synchronous chain](docs/chains.md) or function. |
+| LangSmith, Braintrust, Inspect AI | [Read exports, fetch experiments or publish counts](docs/platforms.md). Optional SDKs for remote actions and native Inspect logs. |
+| Promptfoo | [Import graded JSON or run an assertion template](docs/providers.md). Install its CLI separately for active evaluation. |
+| OpenAI, OpenAI-compatible endpoints, vLLM, Ollama, Anthropic, Gemini | [Text generation and grading](docs/providers.md) with explicit operator settings. |
+| AgentAssay, Reliagate, Pinbench, OptStop | [Optional native comparisons](docs/rivals.md) with different output contracts. |
+| External evaluation queue | `auditlist-csv` stages requests and reconciles responses. See [operations](docs/operations.md). |
+
+## Request only needed grades
+
+```sh
+auditlist init pilot --provider vllm --model my-deployed-name
+auditlist ui --config pilot/provider.json --live
+```
+
+Edit the generated file, version, endpoint, data, grader, risk policy and case limit before pressing **Run live project**. Leave `--live` off for replay. Select `ollama` for an existing local model, or use one of the configured HTTP providers. Keys belong in environment variables. A configured browser action requires confirmation and is limited to one live submission per server start. Cloud accounts, models and optional SDKs are separate. See [operations](docs/operations.md) for checkpoints, pricing and error handling.
+
+## What has been tested
+
+The [package comparison](docs/comparison.md) and [follow-up analysis](docs/improvements.md) provide scripts, synthetic inputs, decisions, prices and order sensitivity. Read [verification](docs/verification.md) for checked versions, remaining gaps and reproduction. An adaptive forecast can lose to a simple discounted full order. Evaluate actual provider bills and overhead on held-out releases before changing a production gate. This build has no production deployment or public package release.

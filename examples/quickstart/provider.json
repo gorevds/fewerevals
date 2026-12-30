@@ -1,0 +1,16 @@
+{
+  "file": "cases.csv",
+  "rule": "adaptive",
+  "drop": 2,
+  "orders": 3,
+  "model": {
+    "provider": "ollama",
+    "model": "llama3.2",
+    "system": "Reply with the number only."
+  },
+  "grader": "exact",
+  "max_calls": 10,
+  "workers": 1,
+  "checkpoint": "provider.state",
+  "version": "math-v1"
+}

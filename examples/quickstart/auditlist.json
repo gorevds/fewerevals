@@ -1,0 +1,6 @@
+{
+  "file": "cases.csv",
+  "rule": "adaptive",
+  "orders": 3,
+  "drop": 2
+}
