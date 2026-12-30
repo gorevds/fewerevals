@@ -2,14 +2,18 @@
 
 Check a model, prompt or agent update against a frozen bank. Identify affected tasks, put a ceiling on new evaluations and stop once the selected decision is known. This private research candidate ships with a local interface, Python API, command line, tests and reproducible comparisons.
 
+[Research paper](https://github.com/dolonet/dng_math/blob/ai-regression-audit/v7.1/papers/ai-regression-audit/ARTICLE.md) · [Evaluation rules](docs/statistics.md) · [Reproducible comparisons](docs/comparison.md)
+
+The paper studies when a fixed evaluation list is determined by partial results. The library adds application adapters, a local dashboard and release checks. Its example banks are synthetic. The authors keep the manuscript and the original study archive separately.
+
 ## First run
 
-1. From the repository root, enter `tools/auditlist`. Open [Demo.html](Demo.html) locally for a saved example without installing anything.
+1. Clone the repository and open [Demo.html](Demo.html) locally for a saved example without installing anything.
 2. With Python 3.10+ installed, open **Start.cmd** on Windows or **Start.command** on macOS. On Linux, or if your system blocks launchers, run `python3 start.py` in this folder. The panel runs on a private loopback URL until you stop the terminal. The core needs no external packages.
 3. The demo deliberately fails on **case-41** and **case-42**. Choose CSV and select [cases.csv](examples/quickstart/cases.csv). Set **Loss count** to 2 and run. The decision is PASS. Change the count to 1 and run again. A previously correct answer now fails, so the decision is FAIL.
 4. Save JSON or use the CLI to produce HTML and JUnit. The dashboard can repeat an evaluation on 20 different orders of the same observations. Rerunning archived grades never changes what was already billed.
 
-Run the first two commands in `tools/auditlist` with Python 3.10 or later. They work offline. For the optional installation and CI example, build the wheel from this checkout first. The build may download packaging tools. The Git repository excludes compiled packages.
+Run the first two commands from the repository root with Python 3.10 or later. They work offline. For the optional installation and CI example, build the wheel from this checkout first. The build may download packaging tools. The Git repository excludes compiled packages.
 
 ```sh
 python start.py doctor
@@ -20,7 +24,7 @@ auditlist init evals --ci
 auditlist run --config evals/auditlist.json
 ```
 
-To add the check to another repository after building the wheel, run `python /path/to/tools/auditlist/start.py init evals --ci` **from its root**. This creates a workflow, a vendored wheel, sample data and local settings. Replace sample data before relying on the check. Generation creates files locally. The workflow runs only if you choose to add it to your repository and trigger it. Its example uses archived grades. The workflow uploads task-level artifacts to the repository's Actions storage. Review access and retention before enabling it. For another CI system use `auditlist run` and collect its JUnit report. Exit codes are 0 for PASS, 1 for FAIL, 2 for an inconclusive result, invalid input or infrastructure error. Diagnostic reports without a decision use 0 for successful execution.
+To add the check to another repository after building the wheel, run `python /path/to/auditlist/start.py init evals --ci` **from its root**. This creates a workflow, a vendored wheel, sample data and local settings. Replace sample data before relying on the check. Generation creates files locally. The workflow runs only if you choose to add it to your repository and trigger it. Its example uses archived grades. The workflow uploads task-level artifacts to the repository's Actions storage. Review access and retention before enabling it. For another CI system use `auditlist run` and collect its JUnit report. Exit codes are 0 for PASS, 1 for FAIL, 2 for an inconclusive result, invalid input or infrastructure error. Diagnostic reports without a decision use 0 for successful execution.
 
 ## Existing evaluations
 
