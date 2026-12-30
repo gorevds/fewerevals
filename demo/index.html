@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Replay a synthetic model update across 42 tasks. Compare exact and statistical evaluation rules, inspect failures and see how pricing changes the bill.">
+  <title>FewerEvals | Interactive regression demo</title>
+  <link rel="stylesheet" href="demo.css">
+  <script defer src="data.js"></script>
+  <script defer src="demo.js"></script>
+</head>
+<body>
+  <header><div class="wrap row">
+    <div class="brand"><svg width="32" height="32" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+      <rect width="32" height="32" rx="8" fill="#115c48"/>
+      <path d="M7 9h18M7 16h13M7 23h7" stroke="#adf3cb" stroke-width="4"/>
+    </svg>FewerEvals</div>
+    <button id="export"><svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M10 2v10m-4-4 4 4 4-4M3 13v4h14v-4"/></svg>Save JSON</button>
+  </div></header>
+  <main class="wrap">
+    <div class="intro">
+      <div class="eyebrow">Interactive demo <span> / </span> Synthetic data</div>
+      <h1>How many evals can you skip?</h1>
+      <p>Check a model update on 42 tasks with 50 trials each. Change the rule to see which regressions it catches and what the check would cost.</p>
+    </div>
+    <noscript>Enable JavaScript to explore the saved replay. No model or API access is required.</noscript>
+    <section class="controls box" aria-label="Replay settings">
+      <label id="choose">Evaluation rule
+        <select id="rule">
+          <optgroup label="Exact decisions">
+            <option value="adaptive" selected>Adaptive · Exact</option>
+            <option value="static">Static · Exact</option>
+            <option value="minimax">Minimax · Exact</option>
+            <option value="full">Full check · Exact</option>
+          </optgroup>
+          <optgroup label="Statistical exclusions">
+            <option value="one-look">One look · Statistical</option>
+          </optgroup>
+        </select>
+      </label>
+      <label>Flag a drop of
+        <select id="drop">
+          <option value="1">1+ win</option>
+          <option value="5">5+ wins</option>
+          <option value="10">10+ wins</option>
+          <option value="15" selected>15+ wins</option>
+          <option value="20">20+ wins</option>
+        </select>
+      </label>
+      <label>First batch discount
+        <select id="discount">
+          <option value="0">0%</option>
+          <option value="25">25%</option>
+          <option value="50" selected>50%</option>
+          <option value="75">75%</option>
+        </select>
+      </label>
+      <button id="reset"><svg width="16" height="16" viewBox="0 0 20 20" stroke="currentColor" stroke-width="1.8" fill="none" aria-hidden="true"><path d="M3 3v6h6M3 9a7 7 0 1 1 1.5 6"/></svg>Reset</button>
+      <p id="method"></p>
+    </section>
+    <div class="results">
+      <section id="outcome" class="box" aria-live="polite">
+        <div class="row"><h2>Candidate check</h2><strong id="verdict"></strong></div>
+        <div class="numbers">
+          <div><strong id="found"></strong>Flagged</div>
+          <div><strong id="misses"></strong>Missed</div>
+          <div><strong id="batches"></strong>Batches</div>
+        </div>
+        <div class="measure">
+          <div class="row">Grades read<b id="gradeDelta"></b></div>
+          <progress id="grades" aria-label="Grades read relative to full check"></progress>
+          <p id="gradeTotal"></p>
+        </div>
+        <div class="measure">
+          <div class="row">Modeled bill<b id="billDelta"></b></div>
+          <progress id="bill" aria-label="Modeled cost scaled to larger bill"></progress>
+          <p id="billTotal"></p>
+        </div>
+      </section>
+      <section class="box explorer">
+        <div class="row"><h2>Task explorer</h2><span class="hint">Select a task</span></div>
+        <div id="grid" role="group" aria-label="Task results"></div>
+        <div id="legend"></div>
+        <div class="detail" aria-live="polite">
+          <div class="row"><h3 id="task"></h3><span id="status"></span></div>
+          <p id="detail"></p>
+          <p id="evidence"></p>
+        </div>
+      </section>
+    </div>
+    <section class="box comparison">
+      <div class="row"><h2>Compare rules</h2><span class="hint">Same trials and prices</span></div>
+      <div class="scroll">
+        <table aria-label="Select a rule to inspect its results">
+          <thead><tr><th>Rule</th><th>Grades</th><th>Bill (units)</th><th>Batches</th><th>Flagged</th><th>Missed</th></tr></thead>
+          <tbody id="comparison"></tbody>
+        </table>
+      </div>
+      <p id="batch"></p>
+      <p>One grade costs one unit before discounts. Only the first batch gets a discount. A full check orders every grade at once, so it can cost less even when it reads more grades.</p>
+    </section>
+    <details class="box">
+      <summary>How to read this replay</summary>
+      <p>Each task starts with 50 wins. A regression means the candidate loses at least the selected number of wins on that task. One verified regression fails the check. A pass means the selected rule flagged no tasks.</p>
+      <p>The full check gives the reference list. Misses count tasks on that list that the selected rule skipped. Exact rules match the reference on this fixed bank. One look can exclude tasks statistically and miss a real regression. Every flag still requires observed failures.</p>
+      <p>All settings replay saved synthetic grades in the same order within each task, using seed 7 and a limit of five batches. The one-look rule uses a 1% risk setting. A fixed replay gives no risk guarantee for a new run.</p>
+      <p>The modeled bill excludes overhead and token pricing. Replaying archived grades cannot reduce past charges. These results do not predict production savings or future accuracy.</p>
+    </details>
+  </main>
+  <footer class="wrap">FewerEvals <span id="version"></span> · Runs in your browser with saved results. No model requests.</footer>
+</body>
+</html>

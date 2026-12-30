@@ -1,4 +1,4 @@
-name: AuditList
+name: FewerEvals
 on: [push, pull_request, workflow_dispatch]
 permissions:
   contents: read
@@ -13,9 +13,9 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install bundled library
-        run: python -m pip install --no-index --no-deps __ROOT__/vendor/auditlist_research-*.whl
+        run: python -m pip install --no-index --no-deps __ROOT__/vendor/__WHEEL__
       - name: Check release (offline)
-        run: auditlist run --config __ROOT__/auditlist.json -o result.json --junit result.xml --html result.html
+        run: fewerevals run --config __ROOT__/fewerevals.json -o result.json --junit result.xml --html result.html
       - uses: actions/upload-artifact@v4
         if: always()
         with:

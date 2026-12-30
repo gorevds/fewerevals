@@ -8,6 +8,6 @@ if __name__ == "__main__":
         raise SystemExit("Install Python 3.10 or later first.")
     sys.dont_write_bytecode = True
     sys.path.insert(0, str(Path(__file__).resolve().parent / "src"))
-    from auditlist.cli import main
+    from fewerevals.cli import main
 
     raise SystemExit(main())

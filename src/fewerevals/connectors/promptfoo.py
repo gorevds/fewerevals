@@ -241,7 +241,7 @@ def runner(
             for field in ("task", "id", "input", "expected")
         }
         config = {**template, "tests": [{"vars": variables}]}
-        with tempfile.TemporaryDirectory(prefix="auditlist-") as directory:
+        with tempfile.TemporaryDirectory(prefix="fewerevals-") as directory:
             root = Path(directory)
             path, output = root / "case.json", root / "result.json"
             path.write_text(json.dumps(config, allow_nan=False), encoding="utf-8")

@@ -47,7 +47,7 @@ def test_langsmith_offline(tmp_path):
         from langsmith import evaluate
         from langsmith.run_trees import get_cached_client
         from langsmith.schemas import Example, LangSmithInfo
-        from auditlist.connectors import langsmith
+        from fewerevals.connectors import langsmith
         client = get_cached_client(auto_batch_tracing=False, info=LangSmithInfo(version="0.16.0"),
                                    api_url="http://127.0.0.1:1")
         pages = client.datasets.experiment_runs.query(
@@ -74,7 +74,7 @@ def test_braintrust_offline(tmp_path):
         "braintrust",
         """
         from braintrust import Eval
-        from auditlist.connectors import braintrust
+        from fewerevals.connectors import braintrust
         def exact(output, expected):
             return int(output == expected)
         result = Eval("cities", data=[{"input": "France", "expected": "Paris",
@@ -99,7 +99,7 @@ def test_inspect_offline(tmp_path):
         from inspect_ai.model import ModelOutput, ModelUsage, get_model
         from inspect_ai.scorer import match
         from inspect_ai.solver import generate
-        from auditlist.connectors import inspect_ai
+        from fewerevals.connectors import inspect_ai
         task = Task(name="cities", dataset=[Sample(id=1, input="France", target="Paris")],
                     solver=generate(), scorer=match())
         answer = ModelOutput.from_content(model="mockllm", content="Rome")
@@ -114,7 +114,7 @@ def test_inspect_offline(tmp_path):
                   "calls": 1, "rounds": 1}
         result = inspect_ai.publish(report, project="reports", run_name="run")
         review = read_eval_log(result["path"])
-        assert review.samples[0].scores["auditlist_pass"].value == 0
+        assert review.samples[0].scores["fewerevals_pass"].value == 0
         assert review.eval.metadata["decision"] == "FAIL"
     """,
         tmp_path,

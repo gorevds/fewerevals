@@ -10,8 +10,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from auditlist import run
-from auditlist.connectors.chains import candidate
+from fewerevals import run
+from fewerevals.connectors.chains import candidate
 
 CASE = {"task": "cities", "id": "fr", "input": "France", "expected": "Paris", "old": 1}
 
@@ -158,8 +158,8 @@ def offline(event, args):
         blocked.append(event)
         raise RuntimeError("offline test")
 sys.addaudithook(offline)
-from auditlist.connectors.chains import candidate
-from auditlist import run
+from fewerevals.connectors.chains import candidate
+from fewerevals import run
 cases = [{"task": "cities", "id": "fr", "input": "France", "expected": "Paris", "old": 1}]
 """
     script += textwrap.dedent(body) + "\nassert not blocked, blocked\n"

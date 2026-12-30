@@ -24,12 +24,12 @@ Supply `checkpoint` and a frozen `version` for a resumable live run. Successful 
 
 ## External CSV queue
 
-The separate `auditlist-csv` workflow uses a percentage threshold and its own schema. Old paired rows use `row,item,old`. Repeated rows use `row,item,trial,old`. It produces request files that must be filled with binary `new` grades and returned with matching identifiers and request tokens. Keep the answer outside the run directory and leave the original request in place.
+The separate `fewerevals-csv` workflow uses a percentage threshold and its own schema. Old paired rows use `row,item,old`. Repeated rows use `row,item,trial,old`. It produces request files that must be filled with binary `new` grades and returned with matching identifiers and request tokens. Keep the answer outside the run directory and leave the original request in place.
 
 ```sh
-auditlist-csv init paired history.csv private-run --percent 10 --rule exact
-auditlist-csv advance private-run answer.csv
-auditlist-csv verify private-run
+fewerevals-csv init paired history.csv private-run --percent 10 --rule exact
+fewerevals-csv advance private-run answer.csv
+fewerevals-csv verify private-run
 ```
 
 Repeat advance for each newly issued wave. Verification replays the saved responses. The queue is file-based and leaves actual provider dispatch to the operator. Keep these files private and avoid treating untrusted identifiers as spreadsheet formulas.

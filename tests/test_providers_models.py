@@ -7,7 +7,7 @@ import time
 
 import pytest
 
-from auditlist.connectors import models
+from fewerevals.connectors import models
 
 
 @pytest.fixture
@@ -284,8 +284,8 @@ def test_invalid_config_never_submits(monkeypatch, bad):
 
 
 def test_historical_and_live_costs(endpoint):
-    from auditlist import run
-    from auditlist.evaluate import model_callback
+    from fewerevals import run
+    from fewerevals.evaluate import model_callback
 
     url, requests, replies = endpoint
     replies.extend([(200, chat("2")), (200, chat("1"))])
@@ -308,8 +308,8 @@ def test_historical_and_live_costs(endpoint):
 
 
 def test_transport_error_cannot_be_a_grade(endpoint):
-    from auditlist import run
-    from auditlist.evaluate import model_callback
+    from fewerevals import run
+    from fewerevals.evaluate import model_callback
 
     url, requests, replies = endpoint
     replies.append((500, {"error": "failed"}))

@@ -3,15 +3,15 @@ requires = ["setuptools>=65","wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "auditlist-research"
-version = "2.0.0rc1"
+name = "fewerevals"
+version = "2.0.0rc2"
 description = "Budgeted AI regression checks for paired items and repeated trials"
 readme = "README.md"
 requires-python = ">=3.10"
 dependencies = []
 [project.scripts]
-auditlist = "auditlist.cli:main"
-auditlist-csv = "auditlist.dispatch:main"
+fewerevals = "fewerevals.cli:main"
+fewerevals-csv = "fewerevals.dispatch:main"
 [project.optional-dependencies]
 langsmith = ["langsmith>=0.18.4,<0.19"]
 braintrust = ["braintrust>=0.59,<0.60"]
@@ -23,7 +23,7 @@ test = ["pytest>=8"]
 [tool.setuptools.packages.find]
 where = ["src"]
 [tool.setuptools.package-data]
-auditlist = ["*.html","*.json","*.yml"]
+fewerevals = ["*.html","*.json","*.yml"]
 [tool.pytest.ini_options]
 pythonpath = ["src"]
 testpaths = ["tests"]

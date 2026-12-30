@@ -1,4 +1,4 @@
-"""Independent finite checks of the local auditlist package. No third-party code."""
+"""Independent finite checks of the local fewerevals package. No third-party code."""
 
 import argparse
 from fractions import Fraction as F
@@ -14,15 +14,15 @@ RULES = ("closed", "hochberg", "fixed", "exact")
 def package(root):
     sys.path.insert(0, str(root))
     try:
-        import auditlist
+        import fewerevals
     finally:
         sys.path.pop(0)
     if (
-        Path(auditlist.__file__).resolve()
-        != (root / "auditlist" / "__init__.py").resolve()
+        Path(fewerevals.__file__).resolve()
+        != (root / "fewerevals" / "__init__.py").resolve()
     ):
-        raise RuntimeError("Unexpected auditlist import")
-    return auditlist
+        raise RuntimeError("Unexpected fewerevals import")
+    return fewerevals
 
 
 @lru_cache(None)

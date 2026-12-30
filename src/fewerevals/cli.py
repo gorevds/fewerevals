@@ -1,4 +1,4 @@
-"""AuditList command line. Local runs never submit network requests."""
+"""FewerEvals command line. Local runs never submit network requests."""
 
 import argparse
 from importlib import import_module
@@ -15,7 +15,7 @@ from .evaluate import model_callback, analyze, benchmark, sensitivity
 
 
 def parse():
-    cli = argparse.ArgumentParser(prog="auditlist", description=__doc__)
+    cli = argparse.ArgumentParser(prog="fewerevals", description=__doc__)
     cli.add_argument("--version", action="version", version=__version__)
     commands = cli.add_subparsers(dest="action")
     ui = commands.add_parser("ui", help="Local interactive comparison")
@@ -146,7 +146,7 @@ def init(folder, ci, provider="ollama", model=None, base_url=None):
             f"addition,{i},What is {i}+1?,{i + 1},1,{int(i != 1)}\n"
             for i in range(1, 11)
         ),
-        root / "auditlist.json": json.dumps(
+        root / "fewerevals.json": json.dumps(
             {"file": "cases.csv", "rule": "adaptive", "orders": 3, "drop": 2}, indent=2
         ),
         root / "provider.json": json.dumps(
@@ -176,20 +176,19 @@ def init(folder, ci, provider="ollama", model=None, base_url=None):
         if not all(c.isalnum() or c in "-_./" for c in rel):
             raise ValueError("Use a simple relative project folder for CI")
         workflow = (
-            files("auditlist").joinpath("workflow.yml").read_text(encoding="utf-8")
+            files("fewerevals").joinpath("workflow.yml").read_text(encoding="utf-8")
         )
-        data[where / ".github/workflows/auditlist.yml"] = workflow.replace(
-            "__ROOT__", rel
-        )
+        wheel_name = f"fewerevals-{__version__}-py3-none-any.whl"
         here = Path(__file__).resolve().parents[2]
-        wheels = list((here / "dist").glob("auditlist_research-*.whl"))
-        if not wheels:
-            wheels = list(Path.cwd().glob("dist/auditlist_research-*.whl"))
-        if len(wheels) != 1:
-            raise ValueError(
-                "Run init --ci from the unpacked kit containing one wheel in dist/"
-            )
-        dst = root / "vendor" / wheels[0].name
+        wheel = here / "dist" / wheel_name
+        if not wheel.is_file():
+            wheel = where / "dist" / wheel_name
+        if not wheel.is_file():
+            raise ValueError(f"Run init --ci with {wheel_name} in dist/")
+        data[where / ".github/workflows/fewerevals.yml"] = workflow.replace(
+            "__WHEEL__", wheel_name
+        ).replace("__ROOT__", rel)
+        dst = root / "vendor" / wheel_name
         if dst.exists():
             raise FileExistsError("Refusing to overwrite an existing wheel")
     if any(p.exists() for p in data):
@@ -198,8 +197,8 @@ def init(folder, ci, provider="ollama", model=None, base_url=None):
         save(p, v)
     if ci:
         dst.parent.mkdir(exist_ok=True)
-        shutil.copyfile(wheels[0], dst)
-    print("Created", folder, "\nRun: auditlist run --config", folder / "auditlist.json")
+        shutil.copyfile(wheel, dst)
+    print("Created", folder, "\nRun: fewerevals run --config", folder / "fewerevals.json")
 
 
 def readconfig(path):
@@ -337,7 +336,7 @@ def command(a):
     if a.action == "init":
         return init(a.folder, a.ci, a.provider, a.model, a.base_url)
     if a.action == "doctor":
-        print(f"AuditList {__version__} / Python {sys.version.split()[0]} / core ready")
+        print(f"FewerEvals {__version__} / Python {sys.version.split()[0]} / core ready")
         for pkg in (
             "langsmith",
             "braintrust",
@@ -475,5 +474,5 @@ def main(argv=None):
             )
             else type(e).__name__
         )
-        print("AuditList stopped:", msg, file=sys.stderr)
+        print("FewerEvals stopped:", msg, file=sys.stderr)
         return 2

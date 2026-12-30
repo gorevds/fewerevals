@@ -7,8 +7,8 @@ The Python adapters use the standard library. Reading exports is offline. Genera
 This example expects a local vLLM chat server. Replace the model name with the deployed name. The callback sends one request for each selected case and compares the stripped text to the reference locally.
 
 ```python
-from auditlist import run
-from auditlist.evaluate import model_callback
+from fewerevals import run
+from fewerevals.evaluate import model_callback
 
 bank = [
     {"task": "addition", "id": "a", "input": "Return only 2+3.", "expected": "5", "old": 1},
@@ -33,7 +33,7 @@ A judged case makes two requests, one for the answer and one for the verdict. Th
 ## Direct text API
 
 ```python
-from auditlist.connectors import models
+from fewerevals.connectors import models
 
 answer = models.generate("What is 2 + 3?", **model)
 verdict = models.grade("What is 2 + 3?", output=answer["text"], expected="5", **judge)
@@ -58,10 +58,10 @@ Missing usage stays unknown. The callback adds generation and judge token totals
 
 ## Pair two completed Promptfoo runs
 
-Export one prompt and provider per run in the [Promptfoo JSON or JSONL format](https://www.promptfoo.dev/docs/configuration/outputs/). Keep the original ordered roster, inputs, assertions and model versions. AuditList compares the selected grades without issuing new requests. A replay saves no calls on work already done.
+Export one prompt and provider per run in the [Promptfoo JSON or JSONL format](https://www.promptfoo.dev/docs/configuration/outputs/). Keep the original ordered roster, inputs, assertions and model versions. FewerEvals compares the selected grades without issuing new requests. A replay saves no calls on work already done.
 
 ```python
-from auditlist import load, pair, run
+from fewerevals import load, pair, run
 
 old = load("old.json", "promptfoo")
 new = load("new.jsonl", "promptfoo")
@@ -88,8 +88,8 @@ Install and pin a trusted Promptfoo CLI separately. Save this template as `echo.
 ```
 
 ```python
-from auditlist import run
-from auditlist.connectors import promptfoo
+from fewerevals import run
+from fewerevals.connectors import promptfoo
 
 callback = promptfoo.runner("echo.json", with_metrics=True)
 bank = [
@@ -108,4 +108,4 @@ Only use trusted templates, installed programs and inputs. Promptfoo can execute
 
 ## Verification
 
-Run `python -m pytest -q tests/test_providers*.py` from the source tree with the test dependencies installed. Set `AUDITLIST_PROMPTFOO` to an absolute path to the CLI or an offline wrapper to enable the real Echo test. Checks used Promptfoo 0.128.0 and Node 24.19.0 for Echo. The model protocols were tested with loopback fixtures, without paid endpoints. Verify your specific service and model before relying on live behavior.
+Run `python -m pytest -q tests/test_providers*.py` from the source tree with the test dependencies installed. Set `FEWEREVALS_PROMPTFOO` to an absolute path to the CLI or an offline wrapper to enable the real Echo test. Checks used Promptfoo 0.128.0 and Node 24.19.0 for Echo. The model protocols were tested with loopback fixtures, without paid endpoints. Verify your specific service and model before relying on live behavior.

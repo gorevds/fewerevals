@@ -3,7 +3,7 @@
 import json
 import sys
 from random import Random
-from auditlist import run
+from fewerevals import run
 from importlib.metadata import version
 
 
@@ -33,11 +33,11 @@ def main(name):
         "finite_declines": ours["regressions"],
     }
     if name == "pinbench":
-        from auditlist.connectors.pinbench import evaluate
+        from fewerevals.connectors.pinbench import evaluate
 
         result.update(evaluate(bank))
     elif name == "optstop":
-        from auditlist.connectors.optstop import evaluate
+        from fewerevals.connectors.optstop import evaluate
 
         kept, detail = evaluate(
             bank,

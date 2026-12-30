@@ -184,4 +184,4 @@ def grades(data):
     """An unresolved audit has no pass/fail score."""
     if data["decision"] == "INCONCLUSIVE":
         return {}
-    return {"auditlist_pass": int(data["decision"] == "PASS")}
+    return {"fewerevals_pass": int(data["decision"] == "PASS")}

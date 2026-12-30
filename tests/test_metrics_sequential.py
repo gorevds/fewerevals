@@ -5,7 +5,7 @@ import json
 import math
 import unittest
 
-from auditlist.sequential import Monitor, decide
+from fewerevals.sequential import Monitor, decide
 
 
 class SequentialTests(unittest.TestCase):

@@ -84,7 +84,7 @@ def from_log(log, *, score_key=None, task=None):
 
 
 def candidate(evaluate_one, *, score_key=None, task=None):
-    """Adapt a one-example SDK evaluation callback to auditlist.run."""
+    """Adapt a one-example SDK evaluation callback to fewerevals.run."""
     return bind(evaluate_one, from_log, score_key, task)
 
 
@@ -139,12 +139,12 @@ def publish(report, *, project: str, run_name: str):
         "status": "success",
         "eval": {
             "created": created,
-            "task": "auditlist",
+            "task": "fewerevals",
             "task_id": uuid4().hex,
             "run_id": uuid4().hex,
             "task_display_name": run_name,
             "dataset": {"name": "audit summary", "samples": 1},
-            "model": "auditlist/report",
+            "model": "fewerevals/report",
             "config": {},
             "metadata": data,
         },
@@ -155,7 +155,7 @@ def publish(report, *, project: str, run_name: str):
             {
                 "id": "summary",
                 "epoch": 1,
-                "input": "auditlist",
+                "input": "fewerevals",
                 "target": "PASS",
                 "metadata": data,
                 "scores": {k: {"value": v} for k, v in scores.items()},

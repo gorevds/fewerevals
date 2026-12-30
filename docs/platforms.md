@@ -5,8 +5,8 @@
 The following example works with the base installation. It compares two Braintrust-shaped records, detects one lost case, and writes a local Inspect report. Run it in a fresh directory. The report writer refuses to overwrite an existing file.
 
 ```python
-from auditlist import pair, run
-from auditlist.connectors import braintrust, inspect_ai, langsmith
+from fewerevals import pair, run
+from fewerevals.connectors import braintrust, inspect_ai, langsmith
 
 def experiment(grade):
     return [{"metadata": {"task": "cities", "case_id": "fr"},
@@ -26,8 +26,8 @@ For two completed files replace the calls to `from_results` with `braintrust.loa
 With two Braintrust JSON exports and the same metric in both, run these commands separately.
 
 ```sh
-auditlist run before.json --new after.json --format braintrust --score-key exact --mode paired --drop 1 --rule full -o audit.json
-auditlist publish inspect audit.json --project reports --run-name local-audit
+fewerevals run before.json --new after.json --format braintrust --score-key exact --mode paired --drop 1 --rule full -o audit.json
+fewerevals publish inspect audit.json --project reports --run-name local-audit
 ```
 
 The first command returns exit code 1 if it finds a regression. The second command writes `reports/local-audit.json`. Use `--format langsmith` or `--format inspect` for the other file types. Hosted CLI publishing requires `--upload` and an explicit destination. Only publish trusted reports.
@@ -60,8 +60,8 @@ Each connector offers `candidate(evaluate_one, score_key=...)`. The callback rec
 
 ```python
 from braintrust import Eval
-from auditlist import run
-from auditlist.connectors import braintrust
+from fewerevals import run
+from fewerevals.connectors import braintrust
 
 cases = [{"task": "cities", "id": "fr", "input": "France", "expected": "Paris", "old": 1}]
 
@@ -95,7 +95,7 @@ Configure credentials through each SDK's own environment. The following calls co
 
 LangSmith reads the [dataset experiment cursor](https://docs.langchain.com/langsmith/smithdb-sdk-migration-experiments) and requires one completed run and one selected feedback value per example. Hosted reporting uses [project feedback](https://reference.langchain.com/python/langsmith/client/Client/create_feedback). Braintrust opens [existing experiments in read-only mode](https://docs.braintrust.dev/kb/large-experiment-downloads-timeout-in-ui) for imports. Its publisher disables Git metadata collection and flushes one aggregate event. Creation may also create a project. Check the returned destination before repeating a write.
 
-The publishers send a run label, rule, completion state, decision, final regression count when known, calls and rounds. They omit task names, prompts and answers. The score `auditlist_pass` equals 1 for PASS and 0 for FAIL. INCONCLUSIVE has no numeric score. Check `complete` before using any count. The local Inspect file describes one aggregate audit. Its log status indicates successful file generation. Read the audit decision in the metadata.
+The publishers send a run label, rule, completion state, decision, final regression count when known, calls and rounds. They omit task names, prompts and answers. The score `fewerevals_pass` equals 1 for PASS and 0 for FAIL. INCONCLUSIVE has no numeric score. Check `complete` before using any count. The local Inspect file describes one aggregate audit. Its log status indicates successful file generation. Read the audit decision in the metadata.
 
 ## Reproduce the checks
 

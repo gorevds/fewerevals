@@ -4,11 +4,11 @@ from fractions import Fraction
 from pathlib import Path
 import xml.etree.ElementTree as ET
 import pytest
-from auditlist import run, load, pair
-from auditlist.cli import main, execute
-from auditlist.web import junit, export_html
-from auditlist import firstlook, planner, calendar
-from auditlist.evaluate import score, benchmark, trace_profile, variants
+from fewerevals import run, load, pair
+from fewerevals.cli import main, execute
+from fewerevals.web import junit, export_html
+from fewerevals import firstlook, planner, calendar
+from fewerevals.evaluate import score, benchmark, trace_profile, variants
 
 
 def row(old, new, task="task"):
@@ -264,7 +264,7 @@ def test_cli(tmp_path):
     assert main(["init", str(p)]) == 0
     assert main(["init", str(p)]) == 2
     path = str(p / "cases.csv")
-    cfg = str(p / "auditlist.json")
+    cfg = str(p / "fewerevals.json")
     assert (
         main(
             [
@@ -303,7 +303,7 @@ def test_cli(tmp_path):
 
 
 def test_guard_cost_and_replay():
-    from auditlist.evaluate import sensitivity
+    from fewerevals.evaluate import sensitivity
 
     cases = row("11", "00")
     one = run(cases, rule="guard", drop=2, orders=2, seed=7)
@@ -319,7 +319,7 @@ def test_guard_cost_and_replay():
 
 
 def test_end_to_end_provider(tmp_path, monkeypatch):
-    from auditlist.connectors import models
+    from fewerevals.connectors import models
 
     requests = []
 
@@ -368,7 +368,7 @@ def test_end_to_end_provider(tmp_path, monkeypatch):
 
 
 def test_rival_exit_codes(tmp_path, monkeypatch):
-    from auditlist.connectors import agentassay
+    from fewerevals.connectors import agentassay
 
     p = tmp_path / "audit"
     assert main(["init", str(p)]) == 0
@@ -383,7 +383,7 @@ def test_rival_exit_codes(tmp_path, monkeypatch):
 
 def test_csv_dispatch(tmp_path):
     import csv
-    from auditlist import dispatch
+    from fewerevals import dispatch
 
     body = tmp_path / "old.csv"
     body.write_text("row,item,old\nmath,1,1\nmath,2,1\n")

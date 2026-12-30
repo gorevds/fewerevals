@@ -590,7 +590,7 @@ def _report(log, state, specs, roster, details, reason, settings, rate, ip, op, 
 
     latency = total("latency_ms")
     return dict(
-        schema="auditlist/v2",
+        schema="fewerevals/v2",
         decision=decision,
         reason=reason,
         **extra,

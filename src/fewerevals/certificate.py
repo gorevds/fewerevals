@@ -1,4 +1,4 @@
-"""Check completed auditlist reports against explicit external inputs."""
+"""Check completed fewerevals reports against explicit external inputs."""
 
 from collections.abc import Mapping
 from fractions import Fraction
@@ -157,7 +157,7 @@ def verify(
         and report.status == "COMPLETE"
         and type(report.reason) is str
         and not report.reason,
-        "Expected a completed auditlist.Report",
+        "Expected a completed fewerevals.Report",
     )
     _need(
         type(rule) is str

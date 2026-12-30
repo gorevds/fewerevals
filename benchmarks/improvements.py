@@ -17,8 +17,8 @@ from math import comb
 from pathlib import Path
 from statistics import median
 
-from auditlist import __version__, run
-from auditlist.planner import next_batch
+from fewerevals import __version__, run
+from fewerevals.planner import next_batch
 
 if __package__:
     from .competitors import DROP, SCENARIOS, bank, ordered
@@ -388,7 +388,7 @@ def main():
     )
     args = parser.parse_args()
     output = {
-        "auditlist": __version__,
+        "fewerevals": __version__,
         "design": {
             "reference_seed": SEED,
             "additional_seeds": list(ADDITIONAL),

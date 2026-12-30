@@ -59,7 +59,7 @@ def from_results(results, *, score_key=None, task=None):
 
 
 def candidate(evaluate_one, *, score_key=None, task=None):
-    """Adapt a one-example SDK evaluation callback to auditlist.run."""
+    """Adapt a one-example SDK evaluation callback to fewerevals.run."""
     return bind(evaluate_one, from_results, score_key, task)
 
 
@@ -129,7 +129,7 @@ def publish(report, *, project: str, run_name: str, experiment=None):
     if experiment is None:
         experiment = _experiment(project, run_name, readonly=False)
     event = experiment.log(
-        input={"audit": "auditlist"}, output=data, scores=grades(data)
+        input={"audit": "fewerevals"}, output=data, scores=grades(data)
     )
     experiment.flush()
     return {"project": project, "experiment": experiment.name, "event_id": str(event)}

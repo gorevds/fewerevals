@@ -6,9 +6,9 @@ from pathlib import Path
 import runpy
 import unittest
 
-from auditlist.connectors import agentassay, reliagate
-from auditlist.metrics import compare
-from auditlist.sequential import decide
+from fewerevals.connectors import agentassay, reliagate
+from fewerevals.metrics import compare
+from fewerevals.sequential import decide
 
 
 HAS_AGENTASSAY = importlib.util.find_spec("agentassay") is not None
@@ -113,18 +113,18 @@ class BenchmarkTests(unittest.TestCase):
         local = replay("localized", 20261230)
         broad = replay("widespread", 20261230)
         self.assertEqual(local["reliagate"]["decision"], "PASS")
-        self.assertEqual(local["auditlist_exact"]["regressions"], ["T09", "T10"])
-        self.assertEqual(local["auditlist_fixed"]["decision"], "FAIL")
+        self.assertEqual(local["fewerevals_exact"]["regressions"], ["T09", "T10"])
+        self.assertEqual(local["fewerevals_fixed"]["decision"], "FAIL")
         self.assertEqual(broad["reliagate"]["decision"], "FAIL")
-        self.assertEqual(broad["auditlist_exact"]["regressions"], [])
-        self.assertEqual(broad["auditlist_fixed"]["decision"], "INCONCLUSIVE")
+        self.assertEqual(broad["fewerevals_exact"]["regressions"], [])
+        self.assertEqual(broad["fewerevals_fixed"]["decision"], "INCONCLUSIVE")
         for record in (local, broad):
             self.assertAlmostEqual(
-                record["auditlist_consistency_p"], record["reliagate"]["p_value"]
+                record["fewerevals_consistency_p"], record["reliagate"]["p_value"]
             )
-            self.assertLess(record["auditlist_exact"]["calls"], 600)
-            self.assertLess(record["auditlist_adaptive"]["calls"], 600)
-            self.assertEqual(record["auditlist_full"]["calls"], 600)
+            self.assertLess(record["fewerevals_exact"]["calls"], 600)
+            self.assertLess(record["fewerevals_adaptive"]["calls"], 600)
+            self.assertEqual(record["fewerevals_full"]["calls"], 600)
 
 
 if __name__ == "__main__":

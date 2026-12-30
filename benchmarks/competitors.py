@@ -1,4 +1,4 @@
-"""Reproducible offline replay through two optional packages and AuditList."""
+"""Reproducible offline replay through two optional packages and FewerEvals."""
 
 import argparse
 import json
@@ -8,10 +8,10 @@ from collections import Counter, defaultdict
 from statistics import median
 from importlib.metadata import version
 
-from auditlist import __version__, compare, run
-from auditlist.connectors import agentassay, reliagate
-from auditlist.metrics import mcnemar
-from auditlist.sequential import decide
+from fewerevals import __version__, compare, run
+from fewerevals.connectors import agentassay, reliagate
+from fewerevals.metrics import mcnemar
+from fewerevals.sequential import decide
 
 
 SCENARIOS = {
@@ -77,7 +77,7 @@ def replay(scenario, seed):
     ):
         raise ArithmeticError("McNemar test mismatch on the all-attempt indicators")
     result = {
-        "auditlist_consistency_p": indicator["p_two_sided"],
+        "fewerevals_consistency_p": indicator["p_two_sided"],
         "accuracy_delta": fixed["delta"],
         "pass_at_k": [fixed[side]["pass_at_k"] for side in ("old", "new")],
         "pass_power_k": [fixed[side]["pass_power_k"] for side in ("old", "new")],
@@ -90,7 +90,7 @@ def replay(scenario, seed):
             "p_value": gate["p_value"],
             "lost_consistency": gate["c_lost"],
         },
-        "auditlist_fixed": {
+        "fewerevals_fixed": {
             "decision": fixed["decision"],
             "calls": len(cases),
             "regressions": fixed["regressions"],
@@ -142,7 +142,7 @@ def replay(scenario, seed):
                     for key in ("decision", "pairs", "successes", "reason")
                 ):
                     raise ArithmeticError(f"Monitor replay mismatch for {task} {rule}")
-        result["auditlist_" + rule] = {
+        result["fewerevals_" + rule] = {
             "decision": report["decision"],
             "calls": report["calls"],
             "rounds": report["rounds"],
@@ -190,7 +190,7 @@ def main():
         parser.error("--order-check must be nonnegative")
     report = {
         "versions": {
-            "auditlist": __version__,
+            "fewerevals": __version__,
             "agentassay": version("agentassay"),
             "reliagate": version("reliagate"),
         },

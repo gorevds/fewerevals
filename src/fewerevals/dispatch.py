@@ -11,7 +11,7 @@ import random
 import re
 import secrets
 
-from . import core as auditlist
+from . import core as fewerevals
 from .certificate import verify
 
 SCHEMA = "requestcsv-1"
@@ -136,7 +136,7 @@ def render(plan, answers):
     """Derive every file from the plan and all supplied responses in order."""
     mode = plan["mode"]
     require(plan["schema"] == SCHEMA)
-    build = auditlist.paired if mode == "paired" else auditlist.repeated
+    build = fewerevals.paired if mode == "paired" else fewerevals.repeated
     rows, names = {}, {}
     for j, unit in enumerate(plan["units"]):
         old = unit["old"]
@@ -151,7 +151,7 @@ def render(plan, answers):
             and spec.failures == need,
             "Incorrect thresholds or eligibility",
         )
-        rows[str(j)] = auditlist.Row(tuple(unit["order"]), spec.failures)
+        rows[str(j)] = fewerevals.Row(tuple(unit["order"]), spec.failures)
         names[str(j)] = {k: unit[k] for k in IDS[mode][:-1]}
 
     files = {"plan.json": encode(plan)}
@@ -187,7 +187,7 @@ def render(plan, answers):
         return response
 
     options = dict(rule=plan["rule"], width=plan["width"], beta=Fraction(plan["beta"]))
-    report = auditlist.replay(rows, submit, **options)
+    report = fewerevals.replay(rows, submit, **options)
     require(count == len(answers), "Answers must match exactly the outstanding request")
     if pending:
         require(

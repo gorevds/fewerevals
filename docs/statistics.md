@@ -11,11 +11,11 @@ Use the finite-list rules when the question is which rows on a frozen bank cross
 
 ## Fixed samples
 
-Enroll the tasks, attempts, matching keys and sample sizes before observing outcomes. Use integer success bits, with 1 for success and 0 for failure. Align versions by task and attempt ID, for example with `auditlist.pair`. List positions below must refer to the same experimental unit in both versions. Resolve missing evidence before computing a decision. The API can check lengths and grades but cannot detect two equally long lists in the wrong order or a task missing from both.
+Enroll the tasks, attempts, matching keys and sample sizes before observing outcomes. Use integer success bits, with 1 for success and 0 for failure. Align versions by task and attempt ID, for example with `fewerevals.pair`. List positions below must refer to the same experimental unit in both versions. Resolve missing evidence before computing a decision. The API can check lengths and grades but cannot detect two equally long lists in the wrong order or a task missing from both.
 
 ```python
-from auditlist import compare
-from auditlist.metrics import resource_ratio
+from fewerevals import compare
+from fewerevals.metrics import resource_ratio
 
 old = {"checkout": [1] * 8, "returns": [0] * 8}
 new = {"checkout": [0] * 8, "returns": [1] * 8}
@@ -53,7 +53,7 @@ The gate is deliberately stringent. It tests direction at zero change, independe
 Predeclare one method, risk allocation, parameters and hard cap per stream. Never retry a stopped stream to get a more favorable result.
 
 ```python
-from auditlist.sequential import Monitor, decide
+from fewerevals.sequential import Monitor, decide
 
 replay = decide("paired", [1] * 40, [0] * 40, alpha=0.05, max_pairs=40)
 assert replay["decision"] == "FAIL" and replay["pairs"] == 10
@@ -98,6 +98,6 @@ When precision is reached, PASS for a lower endpoint at least `target`, FAIL for
 
 ## More than one task
 
-For `auditlist.run` choose `mode="repeated"`, set `rule` to a monitor name, and supply the overall risk allowance as `beta`. The runner divides the allowance equally across enrolled tasks. For SPRT it uses that per-task allowance on both error directions. Each row's enrollment fixes its cap. Method-specific options go in `sequential`, for example `{"margin": 0.02, "bet": 0.2}`. A resource interruption still requires review. A failed candidate-only monitor in the runner's `regressions` field identifies failure against its rate criterion, which does not by itself establish a loss against the old model.
+For `fewerevals.run` choose `mode="repeated"`, set `rule` to a monitor name, and supply the overall risk allowance as `beta`. The runner divides the allowance equally across enrolled tasks. For SPRT it uses that per-task allowance on both error directions. Each row's enrollment fixes its cap. Method-specific options go in `sequential`, for example `{"margin": 0.02, "bet": 0.2}`. A resource interruption still requires review. A failed candidate-only monitor in the runner's `regressions` field identifies failure against its rate criterion, which does not by itself establish a loss against the old model.
 
 When using individual monitors directly, allocate each error budget across tasks yourself. For repeated releases or several designs on the same data, allocate risk across the entire family before starting. Neither the sequential monitors nor the fixed-sample gate can authorize deployment.

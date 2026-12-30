@@ -30,7 +30,7 @@
           "median": 346.0,
           "minimum": 319
         },
-        "auditlist_adaptive": {
+        "fewerevals_adaptive": {
           "decisions": {
             "PASS": 20
           },
@@ -38,7 +38,7 @@
           "median": 440.0,
           "minimum": 440
         },
-        "auditlist_exact": {
+        "fewerevals_exact": {
           "decisions": {
             "PASS": 20
           },
@@ -46,7 +46,7 @@
           "median": 426.0,
           "minimum": 421
         },
-        "auditlist_fixed": {
+        "fewerevals_fixed": {
           "decisions": {
             "INCONCLUSIVE": 20
           },
@@ -54,7 +54,7 @@
           "median": 600.0,
           "minimum": 600
         },
-        "auditlist_full": {
+        "fewerevals_full": {
           "decisions": {
             "PASS": 20
           },
@@ -62,7 +62,7 @@
           "median": 600.0,
           "minimum": 600
         },
-        "auditlist_paired": {
+        "fewerevals_paired": {
           "decisions": {
             "INCONCLUSIVE": 20
           },
@@ -70,7 +70,7 @@
           "median": 600.0,
           "minimum": 600
         },
-        "auditlist_precision": {
+        "fewerevals_precision": {
           "decisions": {
             "INCONCLUSIVE": 20
           },
@@ -78,7 +78,7 @@
           "median": 536.0,
           "minimum": 536
         },
-        "auditlist_sprt": {
+        "fewerevals_sprt": {
           "decisions": {
             "PASS": 20
           },
@@ -104,7 +104,7 @@
           "median": 343.0,
           "minimum": 297
         },
-        "auditlist_adaptive": {
+        "fewerevals_adaptive": {
           "decisions": {
             "FAIL": 20
           },
@@ -112,7 +112,7 @@
           "median": 494.0,
           "minimum": 468
         },
-        "auditlist_exact": {
+        "fewerevals_exact": {
           "decisions": {
             "FAIL": 20
           },
@@ -120,7 +120,7 @@
           "median": 460.5,
           "minimum": 446
         },
-        "auditlist_fixed": {
+        "fewerevals_fixed": {
           "decisions": {
             "FAIL": 20
           },
@@ -128,7 +128,7 @@
           "median": 600.0,
           "minimum": 600
         },
-        "auditlist_full": {
+        "fewerevals_full": {
           "decisions": {
             "FAIL": 20
           },
@@ -136,7 +136,7 @@
           "median": 600.0,
           "minimum": 600
         },
-        "auditlist_paired": {
+        "fewerevals_paired": {
           "decisions": {
             "FAIL": 20
           },
@@ -144,7 +144,7 @@
           "median": 543.5,
           "minimum": 527
         },
-        "auditlist_precision": {
+        "fewerevals_precision": {
           "decisions": {
             "INCONCLUSIVE": 20
           },
@@ -152,7 +152,7 @@
           "median": 600.0,
           "minimum": 600
         },
-        "auditlist_sprt": {
+        "fewerevals_sprt": {
           "decisions": {
             "FAIL": 20
           },
@@ -178,7 +178,7 @@
           "median": 292.0,
           "minimum": 250
         },
-        "auditlist_adaptive": {
+        "fewerevals_adaptive": {
           "decisions": {
             "FAIL": 20
           },
@@ -186,7 +186,7 @@
           "median": 459.0,
           "minimum": 447
         },
-        "auditlist_exact": {
+        "fewerevals_exact": {
           "decisions": {
             "FAIL": 20
           },
@@ -194,7 +194,7 @@
           "median": 440.5,
           "minimum": 430
         },
-        "auditlist_fixed": {
+        "fewerevals_fixed": {
           "decisions": {
             "FAIL": 20
           },
@@ -202,7 +202,7 @@
           "median": 600.0,
           "minimum": 600
         },
-        "auditlist_full": {
+        "fewerevals_full": {
           "decisions": {
             "FAIL": 20
           },
@@ -210,7 +210,7 @@
           "median": 600.0,
           "minimum": 600
         },
-        "auditlist_paired": {
+        "fewerevals_paired": {
           "decisions": {
             "FAIL": 20
           },
@@ -218,7 +218,7 @@
           "median": 585.0,
           "minimum": 576
         },
-        "auditlist_precision": {
+        "fewerevals_precision": {
           "decisions": {
             "INCONCLUSIVE": 20
           },
@@ -226,7 +226,7 @@
           "median": 536.0,
           "minimum": 536
         },
-        "auditlist_sprt": {
+        "fewerevals_sprt": {
           "decisions": {
             "FAIL": 20
           },
@@ -252,7 +252,7 @@
           "median": 352.0,
           "minimum": 325
         },
-        "auditlist_adaptive": {
+        "fewerevals_adaptive": {
           "decisions": {
             "PASS": 20
           },
@@ -260,7 +260,7 @@
           "median": 440.0,
           "minimum": 440
         },
-        "auditlist_exact": {
+        "fewerevals_exact": {
           "decisions": {
             "PASS": 20
           },
@@ -268,7 +268,7 @@
           "median": 427.0,
           "minimum": 423
         },
-        "auditlist_fixed": {
+        "fewerevals_fixed": {
           "decisions": {
             "INCONCLUSIVE": 20
           },
@@ -276,7 +276,7 @@
           "median": 600.0,
           "minimum": 600
         },
-        "auditlist_full": {
+        "fewerevals_full": {
           "decisions": {
             "PASS": 20
           },
@@ -284,7 +284,7 @@
           "median": 600.0,
           "minimum": 600
         },
-        "auditlist_paired": {
+        "fewerevals_paired": {
           "decisions": {
             "INCONCLUSIVE": 20
           },
@@ -292,7 +292,7 @@
           "median": 600.0,
           "minimum": 600
         },
-        "auditlist_precision": {
+        "fewerevals_precision": {
           "decisions": {
             "INCONCLUSIVE": 20
           },
@@ -300,7 +300,7 @@
           "median": 552.0,
           "minimum": 536
         },
-        "auditlist_sprt": {
+        "fewerevals_sprt": {
           "decisions": {
             "PASS": 20
           },
@@ -326,7 +326,7 @@
           "median": 370.0,
           "minimum": 341
         },
-        "auditlist_adaptive": {
+        "fewerevals_adaptive": {
           "decisions": {
             "PASS": 20
           },
@@ -334,7 +334,7 @@
           "median": 440.0,
           "minimum": 440
         },
-        "auditlist_exact": {
+        "fewerevals_exact": {
           "decisions": {
             "PASS": 20
           },
@@ -342,7 +342,7 @@
           "median": 432.0,
           "minimum": 427
         },
-        "auditlist_fixed": {
+        "fewerevals_fixed": {
           "decisions": {
             "INCONCLUSIVE": 20
           },
@@ -350,7 +350,7 @@
           "median": 600.0,
           "minimum": 600
         },
-        "auditlist_full": {
+        "fewerevals_full": {
           "decisions": {
             "PASS": 20
           },
@@ -358,7 +358,7 @@
           "median": 600.0,
           "minimum": 600
         },
-        "auditlist_paired": {
+        "fewerevals_paired": {
           "decisions": {
             "INCONCLUSIVE": 20
           },
@@ -366,7 +366,7 @@
           "median": 600.0,
           "minimum": 600
         },
-        "auditlist_precision": {
+        "fewerevals_precision": {
           "decisions": {
             "INCONCLUSIVE": 20
           },
@@ -374,7 +374,7 @@
           "median": 592.0,
           "minimum": 576
         },
-        "auditlist_sprt": {
+        "fewerevals_sprt": {
           "decisions": {
             "PASS": 20
           },
@@ -402,35 +402,35 @@
         "inconclusive": [],
         "regressions": []
       },
-      "auditlist_adaptive": {
+      "fewerevals_adaptive": {
         "calls": 440,
         "decision": "PASS",
         "inconclusive": [],
         "regressions": [],
         "rounds": 1
       },
-      "auditlist_consistency_p": 1.0,
-      "auditlist_exact": {
+      "fewerevals_consistency_p": 1.0,
+      "fewerevals_exact": {
         "calls": 428,
         "decision": "PASS",
         "inconclusive": [],
         "regressions": [],
         "rounds": 4
       },
-      "auditlist_fixed": {
+      "fewerevals_fixed": {
         "calls": 600,
         "decision": "INCONCLUSIVE",
         "improvements": [],
         "regressions": []
       },
-      "auditlist_full": {
+      "fewerevals_full": {
         "calls": 600,
         "decision": "PASS",
         "inconclusive": [],
         "regressions": [],
         "rounds": 1
       },
-      "auditlist_paired": {
+      "fewerevals_paired": {
         "calls": 600,
         "decision": "INCONCLUSIVE",
         "inconclusive": [
@@ -450,7 +450,7 @@
         "regressions": [],
         "rounds": 50
       },
-      "auditlist_precision": {
+      "fewerevals_precision": {
         "calls": 536,
         "decision": "INCONCLUSIVE",
         "inconclusive": [
@@ -462,7 +462,7 @@
         "regressions": [],
         "rounds": 50
       },
-      "auditlist_sprt": {
+      "fewerevals_sprt": {
         "calls": 356,
         "decision": "PASS",
         "inconclusive": [],
@@ -507,7 +507,7 @@
           "T08"
         ]
       },
-      "auditlist_adaptive": {
+      "fewerevals_adaptive": {
         "calls": 503,
         "decision": "FAIL",
         "inconclusive": [],
@@ -523,8 +523,8 @@
         ],
         "rounds": 2
       },
-      "auditlist_consistency_p": 0.0078125,
-      "auditlist_exact": {
+      "fewerevals_consistency_p": 0.0078125,
+      "fewerevals_exact": {
         "calls": 466,
         "decision": "FAIL",
         "inconclusive": [],
@@ -540,7 +540,7 @@
         ],
         "rounds": 9
       },
-      "auditlist_fixed": {
+      "fewerevals_fixed": {
         "calls": 600,
         "decision": "FAIL",
         "improvements": [],
@@ -555,7 +555,7 @@
           "T08"
         ]
       },
-      "auditlist_full": {
+      "fewerevals_full": {
         "calls": 600,
         "decision": "FAIL",
         "inconclusive": [],
@@ -571,7 +571,7 @@
         ],
         "rounds": 1
       },
-      "auditlist_paired": {
+      "fewerevals_paired": {
         "calls": 553,
         "decision": "FAIL",
         "inconclusive": [
@@ -592,7 +592,7 @@
         ],
         "rounds": 50
       },
-      "auditlist_precision": {
+      "fewerevals_precision": {
         "calls": 600,
         "decision": "INCONCLUSIVE",
         "inconclusive": [
@@ -612,7 +612,7 @@
         "regressions": [],
         "rounds": 50
       },
-      "auditlist_sprt": {
+      "fewerevals_sprt": {
         "calls": 340,
         "decision": "FAIL",
         "inconclusive": [],
@@ -660,7 +660,7 @@
           "T10"
         ]
       },
-      "auditlist_adaptive": {
+      "fewerevals_adaptive": {
         "calls": 463,
         "decision": "FAIL",
         "inconclusive": [],
@@ -670,8 +670,8 @@
         ],
         "rounds": 2
       },
-      "auditlist_consistency_p": 1.0,
-      "auditlist_exact": {
+      "fewerevals_consistency_p": 1.0,
+      "fewerevals_exact": {
         "calls": 447,
         "decision": "FAIL",
         "inconclusive": [],
@@ -681,7 +681,7 @@
         ],
         "rounds": 6
       },
-      "auditlist_fixed": {
+      "fewerevals_fixed": {
         "calls": 600,
         "decision": "FAIL",
         "improvements": [],
@@ -690,7 +690,7 @@
           "T10"
         ]
       },
-      "auditlist_full": {
+      "fewerevals_full": {
         "calls": 600,
         "decision": "FAIL",
         "inconclusive": [],
@@ -700,7 +700,7 @@
         ],
         "rounds": 1
       },
-      "auditlist_paired": {
+      "fewerevals_paired": {
         "calls": 587,
         "decision": "FAIL",
         "inconclusive": [
@@ -721,7 +721,7 @@
         ],
         "rounds": 50
       },
-      "auditlist_precision": {
+      "fewerevals_precision": {
         "calls": 536,
         "decision": "INCONCLUSIVE",
         "inconclusive": [
@@ -733,7 +733,7 @@
         "regressions": [],
         "rounds": 50
       },
-      "auditlist_sprt": {
+      "fewerevals_sprt": {
         "calls": 310,
         "decision": "FAIL",
         "inconclusive": [],
@@ -772,35 +772,35 @@
         "inconclusive": [],
         "regressions": []
       },
-      "auditlist_adaptive": {
+      "fewerevals_adaptive": {
         "calls": 440,
         "decision": "PASS",
         "inconclusive": [],
         "regressions": [],
         "rounds": 1
       },
-      "auditlist_consistency_p": 0.5,
-      "auditlist_exact": {
+      "fewerevals_consistency_p": 0.5,
+      "fewerevals_exact": {
         "calls": 429,
         "decision": "PASS",
         "inconclusive": [],
         "regressions": [],
         "rounds": 4
       },
-      "auditlist_fixed": {
+      "fewerevals_fixed": {
         "calls": 600,
         "decision": "INCONCLUSIVE",
         "improvements": [],
         "regressions": []
       },
-      "auditlist_full": {
+      "fewerevals_full": {
         "calls": 600,
         "decision": "PASS",
         "inconclusive": [],
         "regressions": [],
         "rounds": 1
       },
-      "auditlist_paired": {
+      "fewerevals_paired": {
         "calls": 600,
         "decision": "INCONCLUSIVE",
         "inconclusive": [
@@ -820,7 +820,7 @@
         "regressions": [],
         "rounds": 50
       },
-      "auditlist_precision": {
+      "fewerevals_precision": {
         "calls": 544,
         "decision": "INCONCLUSIVE",
         "inconclusive": [
@@ -833,7 +833,7 @@
         "regressions": [],
         "rounds": 50
       },
-      "auditlist_sprt": {
+      "fewerevals_sprt": {
         "calls": 362,
         "decision": "PASS",
         "inconclusive": [],
@@ -869,35 +869,35 @@
         "inconclusive": [],
         "regressions": []
       },
-      "auditlist_adaptive": {
+      "fewerevals_adaptive": {
         "calls": 440,
         "decision": "PASS",
         "inconclusive": [],
         "regressions": [],
         "rounds": 1
       },
-      "auditlist_consistency_p": 0.0078125,
-      "auditlist_exact": {
+      "fewerevals_consistency_p": 0.0078125,
+      "fewerevals_exact": {
         "calls": 430,
         "decision": "PASS",
         "inconclusive": [],
         "regressions": [],
         "rounds": 4
       },
-      "auditlist_fixed": {
+      "fewerevals_fixed": {
         "calls": 600,
         "decision": "INCONCLUSIVE",
         "improvements": [],
         "regressions": []
       },
-      "auditlist_full": {
+      "fewerevals_full": {
         "calls": 600,
         "decision": "PASS",
         "inconclusive": [],
         "regressions": [],
         "rounds": 1
       },
-      "auditlist_paired": {
+      "fewerevals_paired": {
         "calls": 600,
         "decision": "INCONCLUSIVE",
         "inconclusive": [
@@ -917,7 +917,7 @@
         "regressions": [],
         "rounds": 50
       },
-      "auditlist_precision": {
+      "fewerevals_precision": {
         "calls": 568,
         "decision": "INCONCLUSIVE",
         "inconclusive": [
@@ -933,7 +933,7 @@
         "regressions": [],
         "rounds": 50
       },
-      "auditlist_sprt": {
+      "fewerevals_sprt": {
         "calls": 368,
         "decision": "PASS",
         "inconclusive": [],
@@ -964,7 +964,7 @@
   },
   "versions": {
     "agentassay": "0.2.3",
-    "auditlist": "2.0.0rc1",
+    "fewerevals": "2.0.0rc2",
     "reliagate": "0.2.0"
   }
 }

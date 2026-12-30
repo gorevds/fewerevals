@@ -1,10 +1,10 @@
-# AuditList 2.0.0rc1
+# FewerEvals 2.0.0rc2
 
 Check a model, prompt or agent update against a frozen bank. Identify affected tasks, put a ceiling on new evaluations and stop once the selected decision is known. This private research candidate ships with a local interface, Python API, command line, tests and reproducible comparisons.
 
-[Research paper](https://github.com/dolonet/dng_math/blob/ai-regression-audit/v7.1/papers/ai-regression-audit/ARTICLE.md) · [Evaluation rules](docs/statistics.md) · [Reproducible comparisons](docs/comparison.md)
+[Interactive demo](https://fewerevals.gorev.space/) · [Research paper](https://github.com/dolonet/dng_math/blob/ai-regression-audit/v7.2/papers/ai-regression-audit/src/ARTICLE.md) · [Evaluation rules](docs/statistics.md) · [Reproducible comparisons](docs/comparison.md)
 
-The paper studies when a fixed evaluation list is determined by partial results. The library adds application adapters, a local dashboard and release checks. Its example banks are synthetic. The authors keep the manuscript and the original study archive separately.
+The paper studies when a fixed evaluation list is determined by partial results. The library adds application adapters, a local dashboard and release checks. Its example banks are synthetic. Run `python3 -B demo/generate.py` to rebuild the 100 scenarios served by the interactive demo. The authors keep the manuscript and the original study archive separately.
 
 ## First run
 
@@ -13,18 +13,18 @@ The paper studies when a fixed evaluation list is determined by partial results.
 3. The demo deliberately fails on **case-41** and **case-42**. Choose CSV and select [cases.csv](examples/quickstart/cases.csv). Set **Loss count** to 2 and run. The decision is PASS. Change the count to 1 and run again. A previously correct answer now fails, so the decision is FAIL.
 4. Save JSON or use the CLI to produce HTML and JUnit. The dashboard can repeat an evaluation on 20 different orders of the same observations. Rerunning archived grades never changes what was already billed.
 
-Run the first two commands from the repository root with Python 3.10 or later. They work offline. For the optional installation and CI example, build the wheel from this checkout first. The build may download packaging tools. The Git repository excludes compiled packages.
+Run the first two commands from the repository root with Python 3.10 or later. Use a virtual environment and substitute its Python command if needed. The first two commands work offline. For the optional installation and CI example, build the wheel from this checkout or use the matching wheel in the private kit. Building may download packaging tools.
 
 ```sh
-python start.py doctor
-python start.py run --config examples/quickstart/auditlist.json -o result.json --html result.html --junit result.xml
-python -m pip wheel --no-deps . -w dist
-python -m pip install --no-index --no-deps dist/auditlist_research-2.0.0rc1-py3-none-any.whl
-auditlist init evals --ci
-auditlist run --config evals/auditlist.json
+python3 start.py doctor
+python3 start.py run --config examples/quickstart/fewerevals.json -o result.json --html result.html --junit result.xml
+python3 -m pip wheel --no-deps . -w dist
+python3 -m pip install --no-index --no-deps dist/fewerevals-2.0.0rc2-py3-none-any.whl
+fewerevals init evals --ci
+fewerevals run --config evals/fewerevals.json
 ```
 
-To add the check to another repository after building the wheel, run `python /path/to/auditlist/start.py init evals --ci` **from its root**. This creates a workflow, a vendored wheel, sample data and local settings. Replace sample data before relying on the check. Generation creates files locally. The workflow runs only if you choose to add it to your repository and trigger it. Its example uses archived grades. The workflow uploads task-level artifacts to the repository's Actions storage. Review access and retention before enabling it. For another CI system use `auditlist run` and collect its JUnit report. Exit codes are 0 for PASS, 1 for FAIL, 2 for an inconclusive result, invalid input or infrastructure error. Diagnostic reports without a decision use 0 for successful execution.
+To add the check to another repository after building the wheel, run `python3 /path/to/fewerevals/start.py init evals --ci` **from its root**. This creates a workflow, a vendored wheel, sample data and local settings. Replace sample data before relying on the check. Generation creates files locally. The workflow runs only if you choose to add it to your repository and trigger it. Its example uses archived grades. The workflow uploads task-level artifacts to the repository's Actions storage. Review access and retention before enabling it. For another CI system use `fewerevals run` and collect its JUnit report. Exit codes are 0 for PASS, 1 for FAIL, 2 for an inconclusive result, invalid input or infrastructure error. Diagnostic reports without a decision use 0 for successful execution.
 
 ## Existing evaluations
 
@@ -45,11 +45,11 @@ Combined CSV, JSON arrays and JSON Lines use `task,id,old,candidate`. Use unique
 `--mode repeated` counts the **net** drop in successes on equal-sized rows. `--mode paired` counts newly failed items among previous successes only. Even `full` only checks old wins in that mode. `--drop` is an absolute count per task. The `paired` sequential **rule** is a separate test on matched trials run with `--mode repeated`. An empty roster or no eligible threshold task stops the run. Dynamic planning is limited to 200 trials per eligible task and 20 orders. Use `exact` or `minimax` on larger rows.
 
 ```sh
-auditlist run old.json --new new.json --format braintrust --score-key exact --mode paired --drop 1
-auditlist run grades.csv --rule dual --drop 15 --orders 3 --first-rate 0.5
-auditlist compare grades.csv -k 3
-auditlist sensitivity grades.csv --rule guard --drop 15 --repeats 20
-auditlist benchmark grades.csv --drop 15 --orders 3 --first-rate 0.5 --html prices.html
+fewerevals run old.json --new new.json --format braintrust --score-key exact --mode paired --drop 1
+fewerevals run grades.csv --rule dual --drop 15 --orders 3 --first-rate 0.5
+fewerevals compare grades.csv -k 3
+fewerevals sensitivity grades.csv --rule guard --drop 15 --repeats 20
+fewerevals benchmark grades.csv --drop 15 --orders 3 --first-rate 0.5 --html prices.html
 ```
 
 `benchmark` uses one matched replay order to compare nine threshold rules. `sensitivity` varies the order for the selected rule. The order counts describe this bank only. Choose the decision, thresholds, model, intended roster, grader, order budget and risk allowance before testing new data.
@@ -57,8 +57,8 @@ auditlist benchmark grades.csv --drop 15 --orders 3 --first-rate 0.5 --html pric
 ## Connect an existing application
 
 ```python
-from auditlist import load, run
-from auditlist.connectors import chains
+from fewerevals import load, run
+from fewerevals.connectors import chains
 
 def check(my_chain):
     return run(load("examples/quickstart/cases.csv"),
@@ -76,16 +76,16 @@ A callback sees the case without the grades. Return an integer 0 or 1 or a dicti
 | Promptfoo | [Import graded JSON or run an assertion template](docs/providers.md). Install its CLI separately for active evaluation. |
 | OpenAI, OpenAI-compatible endpoints, vLLM, Ollama, Anthropic, Gemini | [Text generation and grading](docs/providers.md) with explicit operator settings. |
 | AgentAssay, Reliagate, Pinbench, OptStop | [Optional native comparisons](docs/rivals.md) with different output contracts. |
-| External evaluation queue | `auditlist-csv` stages requests and reconciles responses. See [operations](docs/operations.md). |
+| External evaluation queue | `fewerevals-csv` stages requests and reconciles responses. See [operations](docs/operations.md). |
 
 ## Request only needed grades
 
 ```sh
-auditlist init pilot --provider vllm --model my-deployed-name
-auditlist ui --config pilot/provider.json --live
+fewerevals init pilot --provider vllm --model my-deployed-name
+fewerevals ui --config pilot/fewerevals.json
 ```
 
-Edit the generated file, version, endpoint, data, grader, risk policy and case limit before pressing **Run live project**. Leave `--live` off for replay. Select `ollama` for an existing local model, or use one of the configured HTTP providers. Keys belong in environment variables. A configured browser action requires confirmation and is limited to one live submission per server start. Cloud accounts, models and optional SDKs are separate. See [operations](docs/operations.md) for checkpoints, pricing and error handling.
+This replays the saved data locally. For live evaluation, stop the panel and edit `pilot/provider.json`. Check the version, endpoint, data, grader, risk policy and case limit. Then run `fewerevals ui --config pilot/provider.json --live` and review the settings before pressing **Run live project**. Restart the panel after each configuration change. Select `ollama` for an existing local model, or use one of the configured HTTP providers. Keys belong in environment variables. A configured browser action requires confirmation and is limited to one live submission per server start. Cloud accounts, models and optional SDKs are separate. See [operations](docs/operations.md) for checkpoints, pricing and error handling.
 
 ## What has been tested
 

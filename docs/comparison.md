@@ -28,7 +28,7 @@ The benchmark includes complete synthetic grades. Each of 12 tasks has 50 paired
 
 Both complete-table methods consume 600 candidate grades per scenario. The script checks agreement to absolute tolerance 1e−14 on both versions' average pass@3 and pass^3. Each task carries the same weight. The baseline values are 0.999830 and 0.907993 respectively.
 
-| Scenario | Candidate pass@3 | Candidate pass^3 | Reliagate gate | Native McNemar p | AuditList fixed gate |
+| Scenario | Candidate pass@3 | Candidate pass^3 | Reliagate gate | Native McNemar p | FewerEvals fixed gate |
 |---|---:|---:|---|---:|---|
 | Control | 0.999830 | 0.907993 | PASS | 1 | INCONCLUSIVE |
 | Small | 0.999830 | 0.897993 | INCONCLUSIVE | 0.5 | INCONCLUSIVE |
@@ -36,15 +36,15 @@ Both complete-table methods consume 600 candidate grades per scenario. The scrip
 | Large | 0.972075 | 0.410034 | FAIL | 0.0078125 | FAIL on 8 tasks |
 | Localized | 0.984855 | 0.812202 | PASS | 1 | FAIL on 2 tasks |
 
-Reliagate's native `gate` compares the fraction of tasks successful on all 50 attempts. It permits a drop of 0.05, uses alpha 0.05 and selected exact McNemar on the paired task indicators in all five cases. Applying AuditList's standalone McNemar test to those same task indicators reproduces all five native p-values. One trial can switch a perfect task's indicator. Further failures on an imperfect task preserve its indicator. The Localized result concerns this gate alone. The broader library also offers other statistics.
+Reliagate's native `gate` compares the fraction of tasks successful on all 50 attempts. It permits a drop of 0.05, uses alpha 0.05 and selected exact McNemar on the paired task indicators in all five cases. Applying FewerEvals's standalone McNemar test to those same task indicators reproduces all five native p-values. One trial can switch a perfect task's indicator. Further failures on an imperfect task preserve its indicator. The Localized result concerns this gate alone. The broader library also offers other statistics.
 
-AuditList's fixed gate tests the direction of change **within each task** on paired trials. It adjusts both directions over 12 tasks using Holm at 0.05. PASS requires confirmed gains everywhere, so even Control is inconclusive. An inconclusive gate is a reason to review evidence. Its absence of confirmed losses cannot establish equivalence.
+FewerEvals's fixed gate tests the direction of change **within each task** on paired trials. It adjusts both directions over 12 tasks using Holm at 0.05. PASS requires confirmed gains everywhere, so even Control is inconclusive. An inconclusive gate is a reason to review evidence. Its absence of confirmed losses cannot establish equivalence.
 
 ## Stopping rules
 
 Each entry gives the suite decision and **candidate grades consumed**. An F means at least one task failed, P means every task passed and I means inconclusive. A suite can fail while some tasks remain unresolved. The JSON includes their IDs.
 
-| Scenario | AgentAssay SPRT | AuditList SPRT | AuditList paired | AuditList precision |
+| Scenario | AgentAssay SPRT | FewerEvals SPRT | FewerEvals paired | FewerEvals precision |
 |---|---:|---:|---:|---:|
 | Control | P 356 | P 356 | I 600 | I 536 |
 | Small | P 362 | P 362 | I 600 | I 544 |
@@ -54,7 +54,7 @@ Each entry gives the suite decision and **candidate grades consumed**. An F mean
 
 The two candidate-only SPRTs use design points 0.70 and 0.90. Each directional allowance is 0.05/12 per task. The AgentAssay adapter calls `agentassay.statistics.sprt.SPRTRunner` once per task. The adapter maps native `accept_h0` to PASS, `accept_h1` to FAIL, and an unfinished stream at the cap to INCONCLUSIVE. Suite aggregation and risk allocation are performed by the adapter. The benchmark uses no other AgentAssay deployment logic.
 
-The SPRTs agree here despite different boundaries. At equal per-direction level a, AgentAssay's Wald threshold for the favored likelihood ratio is (1−a)/a. AuditList uses 1/a. For a=0.1 and design points 0.30 and 0.93, two straight successes give a likelihood ratio 9.61. The native runner accepts the good-rate hypothesis, while AuditList remains inconclusive at a two-trial cap. The integration tests check that distinction.
+The SPRTs agree here despite different boundaries. At equal per-direction level a, AgentAssay's Wald threshold for the favored likelihood ratio is (1−a)/a. FewerEvals uses 1/a. For a=0.1 and design points 0.30 and 0.93, two straight successes give a likelihood ratio 9.61. The native runner accepts the good-rate hypothesis, while FewerEvals remains inconclusive at a two-trial cap. The integration tests check that distinction.
 
 The paired e-process uses zero margin and bet 0.5. With no discordances it accumulates no directional evidence. In Large it identifies eight failures and leaves four rows inconclusive. In Localized it identifies two failures and leaves ten inconclusive. Precision stopping asks for a candidate success interval of half-width 0.1 or less against a target of 0.8. A cap of 50 per task often leaves the requested precision unattained. Each method gets its own comparison at suite level 0.05. See [the sampling assumptions](statistics.md).
 
@@ -89,7 +89,7 @@ These are permutations of the same hand-constructed rows. The order check measur
 ## Use the adapters
 
 ```python
-from auditlist.connectors import agentassay, reliagate
+from fewerevals.connectors import agentassay, reliagate
 
 cases = [
     {"task": "lookup", "id": str(i), "old": 1, "candidate": 0}
@@ -101,6 +101,6 @@ assert a["tasks"]["lookup"]["native"]["decision"] == "accept_h1"
 assert r["native"]["exit_code"] == 4
 ```
 
-Both adapters accept complete case records with unique task and attempt IDs. The AgentAssay adapter consumes candidate grades in the supplied order within each task. Its `alpha` controls the nominal false-failure direction and `beta` the false-pass direction, following the native convention. The direct AuditList `decide("sprt", ...)` interface uses the reverse parameter names for those two directions. Match the directions explicitly for asymmetric allowances.
+Both adapters accept complete case records with unique task and attempt IDs. The AgentAssay adapter consumes candidate grades in the supplied order within each task. Its `alpha` controls the nominal false-failure direction and `beta` the false-pass direction, following the native convention. The direct FewerEvals `decide("sprt", ...)` interface uses the reverse parameter names for those two directions. Match the directions explicitly for asymmetric allowances.
 
-The Reliagate adapter assigns shared zero-based integer attempts to the two versions in encounter order and returns the original gate report under `native`. To import separate Reliagate JSONL exports, use `auditlist.load(path, format="reliagate")` for each version and join them with `auditlist.pair`. The bridge requires decided binary grades. Resolve abstentions and infrastructure errors before running these matched comparisons.
+The Reliagate adapter assigns shared zero-based integer attempts to the two versions in encounter order and returns the original gate report under `native`. To import separate Reliagate JSONL exports, use `fewerevals.load(path, format="reliagate")` for each version and join them with `fewerevals.pair`. The bridge requires decided binary grades. Resolve abstentions and infrastructure errors before running these matched comparisons.

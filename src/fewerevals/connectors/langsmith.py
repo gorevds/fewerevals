@@ -68,7 +68,7 @@ def from_results(results, *, score_key=None, task=None):
 
 
 def candidate(evaluate_one, *, score_key=None, task=None):
-    """Adapt a one-example SDK evaluation callback to auditlist.run."""
+    """Adapt a one-example SDK evaluation callback to fewerevals.run."""
     return bind(evaluate_one, from_results, score_key, task)
 
 
@@ -184,8 +184,8 @@ def publish(report, *, project: str, run_name: str, client=None):
     target = client.read_project(project_name=project)
     result = client.create_feedback(
         project_id=target.id,
-        key="auditlist_pass",
-        score=grades(data).get("auditlist_pass"),
+        key="fewerevals_pass",
+        score=grades(data).get("fewerevals_pass"),
         value=data,
     )
     return {"project": project, "feedback_id": str(result.id)}

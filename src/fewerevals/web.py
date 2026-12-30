@@ -16,7 +16,7 @@ from .runtime import run, EXACT
 
 def junit(report):
     """Treat pending and infrastructure errors as non-passing test outcomes."""
-    top = ET.Element("testsuite", name="AuditList")
+    top = ET.Element("testsuite", name="FewerEvals")
 
     def add(name, outcome):
         el = ET.SubElement(top, "testcase", classname="audit", name=name)
@@ -50,7 +50,7 @@ def export_html(report=None, *, enabled=False, live=False):
         )
     )
     return (
-        files("auditlist")
+        files("fewerevals")
         .joinpath("panel.html")
         .read_text(encoding="utf-8")
         .replace("__INIT__", data.replace("<", "\\u003c"))

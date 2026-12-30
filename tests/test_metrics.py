@@ -5,7 +5,7 @@ import json
 import math
 import unittest
 
-from auditlist.metrics import (
+from fewerevals.metrics import (
     compare,
     holm,
     mcnemar,

@@ -1,10 +1,10 @@
 # Connect a running application
 
-Use `chains.candidate` to grade an existing synchronous application as AuditList requests cases. The adapter requires no framework installation of its own.
+Use `chains.candidate` to grade an existing synchronous application as FewerEvals requests cases. The adapter requires no framework installation of its own.
 
 ```python
-from auditlist import run
-from auditlist.connectors import chains
+from fewerevals import run
+from fewerevals.connectors import chains
 
 cases = [
     {"task": "cities", "id": "fr", "input": "France", "expected": "Paris", "old": 1},
@@ -53,4 +53,4 @@ python -m pip install pytest langchain-core==1.9.8 llama-index-core==0.14.26
 python -m pytest -q tests/test_chains.py
 ```
 
-The two SDK tests use LangChain's fake chat model and LlamaIndex's mock LLM with outbound Python sockets blocked. Tests for absent SDKs are skipped. The ordinary callable tests need only pytest and AuditList.
+The two SDK tests use LangChain's fake chat model and LlamaIndex's mock LLM with outbound Python sockets blocked. Tests for absent SDKs are skipped. The ordinary callable tests need only pytest and FewerEvals.

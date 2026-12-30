@@ -7,8 +7,8 @@ import subprocess
 
 import pytest
 
-from auditlist import data
-from auditlist.connectors import promptfoo
+from fewerevals import data
+from fewerevals.connectors import promptfoo
 
 
 def record(i=0, success=True):
@@ -205,13 +205,13 @@ def test_unresolved_runner(outcome, tmp_path, monkeypatch):
 
 
 @pytest.mark.skipif(
-    not os.environ.get("AUDITLIST_PROMPTFOO"), reason="optional Promptfoo CLI"
+    not os.environ.get("FEWEREVALS_PROMPTFOO"), reason="optional Promptfoo CLI"
 )
 def test_real_echo(tmp_path):
     """Use an explicitly supplied executable, optionally a network-isolated wrapper."""
     callback = promptfoo.runner(
         write(tmp_path / "config.json", TEMPLATE),
-        executable=os.environ["AUDITLIST_PROMPTFOO"],
+        executable=os.environ["FEWEREVALS_PROMPTFOO"],
     )
     case = {"task": "math", "id": "01", "input": "one", "expected": "one"}
     assert callback(case) == 1

@@ -1,10 +1,10 @@
-# Checks for 2.0.0rc1
+# Checks for 2.0.0rc2
 
 The Python core runs without network access or mandatory third-party packages. Testing used Linux, Python 3.10 and 3.12. The local browser checks used Chromium. Windows and macOS launchers are provided but have not been executed on those systems. The test bank is synthetic. No real candidate prompts, credentials or client evaluation data are included.
 
 | Component | Check | Limit |
 |---|---|---|
-| Core, runtime and CLI | 158 passed in the base environment, with 11 optional tests exercised in separate environments | Finite checks, without a new proof of statistical validity |
+| Core, runtime and CLI | 160 passed in the base environment, with 11 optional tests exercised in separate environments | Finite checks, without a new proof of statistical validity |
 | Finite prefix engine | 2,368 labelled banks per rule for exact, fixed, Hochberg and closed Simes, including width and replay checks | Small banks only |
 | LangChain 1.9.8 core and LlamaIndex 0.14.26 core | 16 adapter tests with synchronous local models and callables | No production agent, async or streaming path |
 | LangSmith 0.18.4, Braintrust 0.59.0 and Inspect AI 0.3.299 | 26 tests including native SDK values and local logs | Remote reads and aggregate publishing exercised using doubles. No hosted account contacted. |
@@ -17,7 +17,7 @@ The groups overlap. Do not add the test counts. The local CI check executes the 
 
 ## Reproduce
 
-From the unpacked kit, install the test extra in a fresh environment with `python -m pip install '.[test]'`. The first command below runs without pytest. With optional dependencies unavailable, the corresponding integration checks are skipped. To exercise the real Promptfoo test set `AUDITLIST_PROMPTFOO` to an approved CLI path. The default echo test uses local input and output.
+From the unpacked kit, install the test extra in a fresh environment with `python -m pip install '.[test]'`. The first command below runs without pytest. With optional dependencies unavailable, the corresponding integration checks are skipped. To exercise the real Promptfoo test set `FEWEREVALS_PROMPTFOO` to an approved CLI path. The default echo test uses local input and output.
 
 ```sh
 python -B benchmarks/verify_exact.py

@@ -6,8 +6,8 @@ from unittest.mock import Mock
 
 import pytest
 
-from auditlist import load, pair, run
-from auditlist.connectors import braintrust, inspect_ai, langsmith
+from fewerevals import load, pair, run
+from fewerevals.connectors import braintrust, inspect_ai, langsmith
 
 
 def langsmith_row(key="fr", score=1):
@@ -225,7 +225,7 @@ def test_minimal_aggregate_publication(tmp_path, decision, regressions, grade):
     braintrust.publish(report, project="test", run_name="run", experiment=experiment)
     experiment.flush.assert_called_once_with()
     event = experiment.log.call_args.kwargs
-    assert event["scores"].get("auditlist_pass") == grade
+    assert event["scores"].get("fewerevals_pass") == grade
     path = inspect_ai.publish(report, project=str(tmp_path), run_name="run")["path"]
     with open(path) as source:
         log = json.load(source)

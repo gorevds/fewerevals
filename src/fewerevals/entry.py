@@ -7,7 +7,7 @@ import csv
 from pathlib import Path
 import re
 
-from . import core as auditlist
+from . import core as fewerevals
 from .certificate import verify
 
 __all__ = ["Decision", "run"]
@@ -87,7 +87,7 @@ def run(
                 "Require the same set of at least two trials for each task"
             )
     names = {str(i): unit for i, unit in enumerate(units)}
-    build = auditlist.paired if mode == "paired" else auditlist.repeated
+    build = fewerevals.paired if mode == "paired" else fewerevals.repeated
     rows = {i: build(units[unit], targets[unit]) for i, unit in names.items()}
     accepted = {}
 
@@ -102,7 +102,7 @@ def run(
         bits = {pair: answers[key] for pair, key in zip(batch, keys)}
         if any(type(x) is not int or x not in (0, 1) for x in bits.values()):
             return (
-                bits  # auditlist rejects the whole batch and reports an invalid grade.
+                bits  # fewerevals rejects the whole batch and reports an invalid grade.
             )
         accepted.update(bits)
         return bits
@@ -115,7 +115,7 @@ def run(
         width=width,
         budget=budget,
     )
-    report = auditlist.audit(rows, send, **options)
+    report = fewerevals.audit(rows, send, **options)
     status, reason, listed = "UNRESOLVED", report.reason, None
     if report.status == "COMPLETE":
         try:
