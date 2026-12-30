@@ -1,0 +1,594 @@
+{
+  "design": {
+    "adaptive_orders": 3,
+    "alpha": 0.05,
+    "attempts": 50,
+    "drop": 15,
+    "first_rate": 0.5,
+    "k": 3,
+    "metric_order": [
+      "old",
+      "new"
+    ],
+    "seed": 20261230,
+    "sprt_beta": 0.05,
+    "sprt_p_bad": 0.7,
+    "sprt_p_good": 0.9,
+    "tasks": 12,
+    "unit": "candidate grades consumed from synthetic replay"
+  },
+  "scenarios": {
+    "control": {
+      "accuracy_delta": 0.0,
+      "agentassay_sprt": {
+        "calls": 356,
+        "decision": "PASS",
+        "inconclusive": [],
+        "regressions": []
+      },
+      "auditlist_adaptive": {
+        "calls": 440,
+        "decision": "PASS",
+        "inconclusive": [],
+        "regressions": [],
+        "rounds": 1
+      },
+      "auditlist_consistency_p": 1.0,
+      "auditlist_exact": {
+        "calls": 428,
+        "decision": "PASS",
+        "inconclusive": [],
+        "regressions": [],
+        "rounds": 4
+      },
+      "auditlist_fixed": {
+        "calls": 600,
+        "decision": "INCONCLUSIVE",
+        "improvements": [],
+        "regressions": []
+      },
+      "auditlist_full": {
+        "calls": 600,
+        "decision": "PASS",
+        "inconclusive": [],
+        "regressions": [],
+        "rounds": 1
+      },
+      "auditlist_paired": {
+        "calls": 600,
+        "decision": "INCONCLUSIVE",
+        "inconclusive": [
+          "T01",
+          "T02",
+          "T03",
+          "T04",
+          "T05",
+          "T06",
+          "T07",
+          "T08",
+          "T09",
+          "T10",
+          "T11",
+          "T12"
+        ],
+        "regressions": [],
+        "rounds": 50
+      },
+      "auditlist_precision": {
+        "calls": 536,
+        "decision": "INCONCLUSIVE",
+        "inconclusive": [
+          "T09",
+          "T10",
+          "T11",
+          "T12"
+        ],
+        "regressions": [],
+        "rounds": 50
+      },
+      "auditlist_sprt": {
+        "calls": 356,
+        "decision": "PASS",
+        "inconclusive": [],
+        "regressions": [],
+        "rounds": 49
+      },
+      "pass_at_k": [
+        0.9998299319727891,
+        0.9998299319727891
+      ],
+      "pass_power_k": [
+        0.9079931972789116,
+        0.9079931972789116
+      ],
+      "reliagate": {
+        "calls": 600,
+        "consistent": [
+          0.6666666666666666,
+          0.6666666666666666
+        ],
+        "decision": "PASS",
+        "exit_code": 0,
+        "lost_consistency": 0,
+        "p_value": 1.0,
+        "test": "mcnemar_exact"
+      }
+    },
+    "large": {
+      "accuracy_delta": -0.24,
+      "agentassay_sprt": {
+        "calls": 340,
+        "decision": "FAIL",
+        "inconclusive": [],
+        "regressions": [
+          "T01",
+          "T02",
+          "T03",
+          "T04",
+          "T05",
+          "T06",
+          "T07",
+          "T08"
+        ]
+      },
+      "auditlist_adaptive": {
+        "calls": 503,
+        "decision": "FAIL",
+        "inconclusive": [],
+        "regressions": [
+          "T01",
+          "T02",
+          "T03",
+          "T04",
+          "T05",
+          "T06",
+          "T07",
+          "T08"
+        ],
+        "rounds": 2
+      },
+      "auditlist_consistency_p": 0.0078125,
+      "auditlist_exact": {
+        "calls": 466,
+        "decision": "FAIL",
+        "inconclusive": [],
+        "regressions": [
+          "T01",
+          "T02",
+          "T03",
+          "T04",
+          "T05",
+          "T06",
+          "T07",
+          "T08"
+        ],
+        "rounds": 9
+      },
+      "auditlist_fixed": {
+        "calls": 600,
+        "decision": "FAIL",
+        "improvements": [],
+        "regressions": [
+          "T01",
+          "T02",
+          "T03",
+          "T04",
+          "T05",
+          "T06",
+          "T07",
+          "T08"
+        ]
+      },
+      "auditlist_full": {
+        "calls": 600,
+        "decision": "FAIL",
+        "inconclusive": [],
+        "regressions": [
+          "T01",
+          "T02",
+          "T03",
+          "T04",
+          "T05",
+          "T06",
+          "T07",
+          "T08"
+        ],
+        "rounds": 1
+      },
+      "auditlist_paired": {
+        "calls": 553,
+        "decision": "FAIL",
+        "inconclusive": [
+          "T09",
+          "T10",
+          "T11",
+          "T12"
+        ],
+        "regressions": [
+          "T01",
+          "T02",
+          "T03",
+          "T04",
+          "T05",
+          "T06",
+          "T07",
+          "T08"
+        ],
+        "rounds": 50
+      },
+      "auditlist_precision": {
+        "calls": 600,
+        "decision": "INCONCLUSIVE",
+        "inconclusive": [
+          "T01",
+          "T02",
+          "T03",
+          "T04",
+          "T05",
+          "T06",
+          "T07",
+          "T08",
+          "T09",
+          "T10",
+          "T11",
+          "T12"
+        ],
+        "regressions": [],
+        "rounds": 50
+      },
+      "auditlist_sprt": {
+        "calls": 340,
+        "decision": "FAIL",
+        "inconclusive": [],
+        "regressions": [
+          "T01",
+          "T02",
+          "T03",
+          "T04",
+          "T05",
+          "T06",
+          "T07",
+          "T08"
+        ],
+        "rounds": 49
+      },
+      "pass_at_k": [
+        0.9998299319727891,
+        0.9720748299319727
+      ],
+      "pass_power_k": [
+        0.9079931972789116,
+        0.4100340136054421
+      ],
+      "reliagate": {
+        "calls": 600,
+        "consistent": [
+          0.6666666666666666,
+          0.0
+        ],
+        "decision": "FAIL",
+        "exit_code": 2,
+        "lost_consistency": 8,
+        "p_value": 0.0078125,
+        "test": "mcnemar_exact"
+      }
+    },
+    "localized": {
+      "accuracy_delta": -0.06,
+      "agentassay_sprt": {
+        "calls": 310,
+        "decision": "FAIL",
+        "inconclusive": [],
+        "regressions": [
+          "T09",
+          "T10"
+        ]
+      },
+      "auditlist_adaptive": {
+        "calls": 463,
+        "decision": "FAIL",
+        "inconclusive": [],
+        "regressions": [
+          "T09",
+          "T10"
+        ],
+        "rounds": 2
+      },
+      "auditlist_consistency_p": 1.0,
+      "auditlist_exact": {
+        "calls": 447,
+        "decision": "FAIL",
+        "inconclusive": [],
+        "regressions": [
+          "T09",
+          "T10"
+        ],
+        "rounds": 6
+      },
+      "auditlist_fixed": {
+        "calls": 600,
+        "decision": "FAIL",
+        "improvements": [],
+        "regressions": [
+          "T09",
+          "T10"
+        ]
+      },
+      "auditlist_full": {
+        "calls": 600,
+        "decision": "FAIL",
+        "inconclusive": [],
+        "regressions": [
+          "T09",
+          "T10"
+        ],
+        "rounds": 1
+      },
+      "auditlist_paired": {
+        "calls": 587,
+        "decision": "FAIL",
+        "inconclusive": [
+          "T01",
+          "T02",
+          "T03",
+          "T04",
+          "T05",
+          "T06",
+          "T07",
+          "T08",
+          "T11",
+          "T12"
+        ],
+        "regressions": [
+          "T09",
+          "T10"
+        ],
+        "rounds": 50
+      },
+      "auditlist_precision": {
+        "calls": 536,
+        "decision": "INCONCLUSIVE",
+        "inconclusive": [
+          "T09",
+          "T10",
+          "T11",
+          "T12"
+        ],
+        "regressions": [],
+        "rounds": 50
+      },
+      "auditlist_sprt": {
+        "calls": 310,
+        "decision": "FAIL",
+        "inconclusive": [],
+        "regressions": [
+          "T09",
+          "T10"
+        ],
+        "rounds": 49
+      },
+      "pass_at_k": [
+        0.9998299319727891,
+        0.9848554421768707
+      ],
+      "pass_power_k": [
+        0.9079931972789116,
+        0.812202380952381
+      ],
+      "reliagate": {
+        "calls": 600,
+        "consistent": [
+          0.6666666666666666,
+          0.6666666666666666
+        ],
+        "decision": "PASS",
+        "exit_code": 0,
+        "lost_consistency": 0,
+        "p_value": 1.0,
+        "test": "mcnemar_exact"
+      }
+    },
+    "small": {
+      "accuracy_delta": -0.0033333333333333335,
+      "agentassay_sprt": {
+        "calls": 362,
+        "decision": "PASS",
+        "inconclusive": [],
+        "regressions": []
+      },
+      "auditlist_adaptive": {
+        "calls": 440,
+        "decision": "PASS",
+        "inconclusive": [],
+        "regressions": [],
+        "rounds": 1
+      },
+      "auditlist_consistency_p": 0.5,
+      "auditlist_exact": {
+        "calls": 429,
+        "decision": "PASS",
+        "inconclusive": [],
+        "regressions": [],
+        "rounds": 4
+      },
+      "auditlist_fixed": {
+        "calls": 600,
+        "decision": "INCONCLUSIVE",
+        "improvements": [],
+        "regressions": []
+      },
+      "auditlist_full": {
+        "calls": 600,
+        "decision": "PASS",
+        "inconclusive": [],
+        "regressions": [],
+        "rounds": 1
+      },
+      "auditlist_paired": {
+        "calls": 600,
+        "decision": "INCONCLUSIVE",
+        "inconclusive": [
+          "T01",
+          "T02",
+          "T03",
+          "T04",
+          "T05",
+          "T06",
+          "T07",
+          "T08",
+          "T09",
+          "T10",
+          "T11",
+          "T12"
+        ],
+        "regressions": [],
+        "rounds": 50
+      },
+      "auditlist_precision": {
+        "calls": 544,
+        "decision": "INCONCLUSIVE",
+        "inconclusive": [
+          "T01",
+          "T09",
+          "T10",
+          "T11",
+          "T12"
+        ],
+        "regressions": [],
+        "rounds": 50
+      },
+      "auditlist_sprt": {
+        "calls": 362,
+        "decision": "PASS",
+        "inconclusive": [],
+        "regressions": [],
+        "rounds": 49
+      },
+      "pass_at_k": [
+        0.9998299319727891,
+        0.9998299319727891
+      ],
+      "pass_power_k": [
+        0.9079931972789116,
+        0.8979931972789116
+      ],
+      "reliagate": {
+        "calls": 600,
+        "consistent": [
+          0.6666666666666666,
+          0.5
+        ],
+        "decision": "INCONCLUSIVE",
+        "exit_code": 4,
+        "lost_consistency": 2,
+        "p_value": 0.5,
+        "test": "mcnemar_exact"
+      }
+    },
+    "widespread": {
+      "accuracy_delta": -0.013333333333333334,
+      "agentassay_sprt": {
+        "calls": 368,
+        "decision": "PASS",
+        "inconclusive": [],
+        "regressions": []
+      },
+      "auditlist_adaptive": {
+        "calls": 440,
+        "decision": "PASS",
+        "inconclusive": [],
+        "regressions": [],
+        "rounds": 1
+      },
+      "auditlist_consistency_p": 0.0078125,
+      "auditlist_exact": {
+        "calls": 430,
+        "decision": "PASS",
+        "inconclusive": [],
+        "regressions": [],
+        "rounds": 4
+      },
+      "auditlist_fixed": {
+        "calls": 600,
+        "decision": "INCONCLUSIVE",
+        "improvements": [],
+        "regressions": []
+      },
+      "auditlist_full": {
+        "calls": 600,
+        "decision": "PASS",
+        "inconclusive": [],
+        "regressions": [],
+        "rounds": 1
+      },
+      "auditlist_paired": {
+        "calls": 600,
+        "decision": "INCONCLUSIVE",
+        "inconclusive": [
+          "T01",
+          "T02",
+          "T03",
+          "T04",
+          "T05",
+          "T06",
+          "T07",
+          "T08",
+          "T09",
+          "T10",
+          "T11",
+          "T12"
+        ],
+        "regressions": [],
+        "rounds": 50
+      },
+      "auditlist_precision": {
+        "calls": 568,
+        "decision": "INCONCLUSIVE",
+        "inconclusive": [
+          "T01",
+          "T03",
+          "T04",
+          "T05",
+          "T09",
+          "T10",
+          "T11",
+          "T12"
+        ],
+        "regressions": [],
+        "rounds": 50
+      },
+      "auditlist_sprt": {
+        "calls": 368,
+        "decision": "PASS",
+        "inconclusive": [],
+        "regressions": [],
+        "rounds": 49
+      },
+      "pass_at_k": [
+        0.9998299319727891,
+        0.9998299319727891
+      ],
+      "pass_power_k": [
+        0.9079931972789116,
+        0.8679931972789116
+      ],
+      "reliagate": {
+        "calls": 600,
+        "consistent": [
+          0.6666666666666666,
+          0.0
+        ],
+        "decision": "FAIL",
+        "exit_code": 2,
+        "lost_consistency": 8,
+        "p_value": 0.0078125,
+        "test": "mcnemar_exact"
+      }
+    }
+  },
+  "versions": {
+    "agentassay": "0.2.3",
+    "auditlist": "2.0.0rc1",
+    "reliagate": "0.2.0"
+  }
+}

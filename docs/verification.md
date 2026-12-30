@@ -1,0 +1,30 @@
+# Checks for 2.0.0rc1
+
+The Python core runs without network access or mandatory third-party packages. Testing used Linux, Python 3.10 and 3.12. The local browser checks used Chromium. Windows and macOS launchers are provided but have not been executed on those systems. The test bank is synthetic. No real candidate prompts, credentials or client evaluation data are included.
+
+| Component | Check | Limit |
+|---|---|---|
+| Core, runtime and CLI | 158 passed in the base environment, with 11 optional tests exercised in separate environments | Finite checks, without a new proof of statistical validity |
+| Finite prefix engine | 2,368 labelled banks per rule for exact, fixed, Hochberg and closed Simes, including width and replay checks | Small banks only |
+| LangChain 1.9.8 core and LlamaIndex 0.14.26 core | 16 adapter tests with synchronous local models and callables | No production agent, async or streaming path |
+| LangSmith 0.18.4, Braintrust 0.59.0 and Inspect AI 0.3.299 | 26 tests including native SDK values and local logs | Remote reads and aggregate publishing exercised using doubles. No hosted account contacted. |
+| Model adapters and Promptfoo 0.128.0 | 76 tests with local fixtures and a real Promptfoo Echo evaluation | No cloud completion, live GPU server or paid judge |
+| AgentAssay 0.2.3 and Reliagate 0.2.0 | Native integration tests and 105 synthetic scenario and order combinations | [Different gates and boundaries](comparison.md) |
+| Pinbench 0.1.0 and OptStop 0.5.0 | Native checks on 240 paired trials | See [scope and sampling warnings](rivals.md) |
+| Price-aware schedules | Small exact price oracles and direct shuffled-order replays | A fitted forecast can lose to a simple baseline. |
+
+The groups overlap. Do not add the test counts. The local CI check executes the generated installation and gate commands. No hosted workflow was triggered.
+
+## Reproduce
+
+From the unpacked kit, install the test extra in a fresh environment with `python -m pip install '.[test]'`. The first command below runs without pytest. With optional dependencies unavailable, the corresponding integration checks are skipped. To exercise the real Promptfoo test set `AUDITLIST_PROMPTFOO` to an approved CLI path. The default echo test uses local input and output.
+
+```sh
+python -B benchmarks/verify_exact.py
+python -B -m pytest -q
+python -B benchmarks/improvements.py --check
+```
+
+Run the additional checks using [the comparison instructions](comparison.md) in isolated environments. The tested SDK extras are `.[platforms]`, `.[chains]` and `.[comparison]`. Use Python 3.12 for these. They install optional third-party packages under their own terms. The [Pinbench source revision](https://github.com/digitalinnovator/pinbench/tree/3906ed87e06f86a26f4f171198f46fb7abf59f8c) and [OptStop source revision](https://github.com/UKGovernmentBEIS/optstop/tree/1fa679ea82081a26c790c9e59f7e1365f8e34c4a) identify the versions used for the extra checks.
+
+For field acceptance, start with an independent roster, frozen grader and completed historical grades. Verify IDs and both loss definitions. Replay across orders and prices. Then shadow a held-out release with explicit limits and reconcile the provider's actual bill, delays, controller overhead and remaining losses before enabling a blocking policy. Historical replay alone cannot establish future savings.

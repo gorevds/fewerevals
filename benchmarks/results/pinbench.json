@@ -1,0 +1,1 @@
+{"version": "0.1.0", "direct": 240, "exact_adaptive": 183, "finite_declines": ["task0", "task1", "task2", "task3", "task4"], "signal": true, "alternative": "less", "alpha": 0.05, "max_e": 31.874999999999993, "pairs": 36, "losses": 7, "gains": 0}

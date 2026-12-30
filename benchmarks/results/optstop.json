@@ -1,0 +1,1 @@
+{"version": "0.5.0", "direct": 240, "exact_adaptive": 183, "finite_declines": ["task0", "task1", "task2", "task3", "task4"], "used": 240, "groups": 1, "processing_order": "epoch_interleaved", "reanalysis_interval": 120, "draws": 100, "tune": 100}
