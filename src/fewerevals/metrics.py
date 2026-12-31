@@ -8,6 +8,8 @@ from fractions import Fraction
 from statistics import NormalDist
 from typing import Mapping, Sequence, TypeVar
 
+from .core import fraction_text
+
 
 def _integer(name: str, value: int, minimum: int = 0) -> int:
     if type(value) is not int or value < minimum:
@@ -199,7 +201,7 @@ def compare(
     new: dict[str, list[int]],
     *,
     k: int = 1,
-    alpha: float = 0.05,
+    alpha: float | Fraction = 0.05,
     bootstrap: int = 0,
     seed: int = 0,
 ) -> dict:
@@ -208,9 +210,18 @@ def compare(
     Holm controls both directions jointly across all tasks under the paired
     sign assumptions. PASS requires confirmed gains on every task. See
     docs/statistics.md for sampling assumptions and limits of the decision.
+    Fraction levels stay exact through the Holm gate. The intervals use floats.
     """
     _integer("k", k, 1)
-    alpha = _probability("alpha", alpha)
+    if isinstance(alpha, Fraction):
+        if not 0 < alpha < 1:
+            raise ValueError("alpha must be strictly between 0 and 1")
+        level = alpha
+        alpha = float(level)
+        if not 0 < alpha < 1:
+            raise ValueError("alpha is outside the range of floating-point quantiles")
+    else:
+        level = alpha = _probability("alpha", alpha)
     _integer("bootstrap", bootstrap)
     _integer("seed", seed)
     if not isinstance(old, Mapping) or not isinstance(new, Mapping) or not old:
@@ -242,7 +253,7 @@ def compare(
         for direction in changes:
             p = adjusted[key, direction]
             row["holm_" + direction] = _pfloat(p)
-            if p <= alpha:
+            if p <= level:
                 changes[direction].append(key)
     deltas = [row["delta"] for row in tasks.values()]
     decision = "INCONCLUSIVE"
@@ -250,7 +261,7 @@ def compare(
         decision = "FAIL"
     elif len(changes["improvement"]) == len(tasks):
         decision = "PASS"
-    return {
+    result = {
         "decision": decision,
         "test": "fixed_paired_mcnemar_holm",
         "hypotheses": len(family),
@@ -264,6 +275,9 @@ def compare(
         "delta": math.fsum(deltas) / len(deltas),
         "bootstrap": _bootstrap(deltas, bootstrap, seed, alpha) if bootstrap else None,
     }
+    if isinstance(level, Fraction):
+        result["alpha_exact"] = fraction_text(level)
+    return result
 
 
 def resource_ratio(old: Sequence[float], new: Sequence[float]) -> dict:

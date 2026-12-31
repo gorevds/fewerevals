@@ -1,14 +1,16 @@
-# FewerEvals 2.0.0rc3
+# FewerEvals 2.0.0rc4
 
 Check a model, prompt or agent update against a frozen bank. Identify affected tasks, put a ceiling on new evaluations and stop once the selected decision is known. This private research candidate ships with a local interface, Python API, command line, tests and reproducible comparisons.
 
-[English demo](https://fewerevals.gorev.space/?lang=en) · [Russian demo](https://fewerevals.gorev.space/?lang=ru) · [Research paper](https://github.com/dolonet/dng_math/blob/ai-regression-audit/v12.1/papers/ai-regression-audit/src/ARTICLE.md) · [Evaluation rules](docs/statistics.md) · [Reproducible comparisons](docs/comparison.md)
+[English demo](https://fewerevals.gorev.space/?lang=en) · [Russian demo](https://fewerevals.gorev.space/?lang=ru) · [Research paper](https://github.com/dolonet/dng_math/blob/ai-regression-audit/v12.2/papers/ai-regression-audit/src/ARTICLE.md) · [Evaluation rules](docs/statistics.md) · [Reproducible comparisons](docs/comparison.md)
 
 The paper studies when a fixed evaluation list is determined by partial results. The library adds application adapters, a local dashboard and release checks. Its example banks are synthetic. Run `python3 -B demo/generate.py` to rebuild both the website data and the self-contained [Demo.html](Demo.html). Both include 10 rules, 5 loss thresholds and 4 discounts. The language switch keeps the selected rule, task and settings. The authors keep the manuscript and the original study archive separately.
 
 ## New in this candidate
 
-The [v12.1 prefix rules](docs/statistics.md#finite-bank-audits) include `pooled`, `cal-pooled` and `cal-hochberg`. All three can omit real losses. Keep the default exact decision if every loss matters. To compare the three methods on synthetic grades without model calls, run this from the checkout.
+Fixed-sample comparisons retain fractional thresholds through the decision. Empty CSV measurements remain unknown. Invalid archives fail before dispatch. Checkpoint errors now indicate when to reconcile previous requests. Use a single regular ledger file, without symbolic links or hard links. See [recovery instructions](docs/operations.md).
+
+The [v12.2 prefix rules](docs/statistics.md#finite-bank-audits) include `pooled`, `cal-pooled` and `cal-hochberg`. All three can omit real losses. Keep the default exact decision if every loss matters. To compare the three methods on synthetic grades without model calls, run this from the checkout.
 
 ```sh
 python3 start.py demo --paper --html comparison.html
@@ -29,7 +31,7 @@ Run the first two commands from the repository root with Python 3.10 or later. U
 python3 start.py doctor
 python3 start.py run --config examples/quickstart/fewerevals.json -o result.json --html result.html --junit result.xml
 python3 -m pip wheel --no-deps . -w dist
-python3 -m pip install --no-index --no-deps dist/fewerevals-2.0.0rc3-py3-none-any.whl
+python3 -m pip install --no-index --no-deps dist/fewerevals-2.0.0rc4-py3-none-any.whl
 fewerevals init evals --ci
 fewerevals run --config evals/fewerevals.json
 ```

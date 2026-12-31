@@ -1,7 +1,7 @@
-# Compare the batch engine with the v12.1 serial audit
+# Compare the batch engine with the v12.2 serial audit
 
 The [optional checker](../benchmarks/verify_paper.py) uses a local copy of
-[Least-cost certificates for AI regression audits, v12.1](https://github.com/dolonet/dng_math/tree/e0c160c853fdaf5af374292c3578db236d7c7444/papers/ai-regression-audit).
+[Least-cost certificates for AI regression audits, v12.2](https://github.com/dolonet/dng_math/tree/ai-regression-audit/v12.2/papers/ai-regression-audit).
 Access to the draft is required. From the FewerEvals source root, point
 `PAPER` at the trusted paper directory containing `checks/online.py`.
 

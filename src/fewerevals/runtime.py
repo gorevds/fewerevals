@@ -11,6 +11,7 @@ import json
 import math
 import os
 import random
+import stat
 import tempfile
 import time
 
@@ -55,6 +56,20 @@ class CheckpointError(RuntimeError):
     """A checkpoint needs manual reconciliation before any further request."""
 
 
+def _check_checkpoint(path):
+    # Atomic replacement would split aliases into independent ledgers.
+    # lstat also catches dangling symlinks before the first submission.
+    try:
+        info = path.lstat()
+    except FileNotFoundError:
+        return
+    if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
+        raise CheckpointError(
+            "Use a regular checkpoint file without symbolic links or hard links. "
+            "Reconcile pending requests before recovery."
+        )
+
+
 @contextmanager
 def _lock(path):
     if path is None:
@@ -69,6 +84,7 @@ def _lock(path):
             "Checkpoint is locked. Reconcile any pending requests before recovery."
         ) from None
     try:
+        _check_checkpoint(path)
         yield
     finally:
         p.rmdir()
@@ -129,6 +145,7 @@ class _Journal:
 
     def write(self, pending):
         if self.path:
+            _check_checkpoint(self.path)
             save(
                 self.path,
                 json.dumps(
@@ -274,6 +291,16 @@ def run(
         raise ValueError("Require 0 < beta < 1") from exc
     if not 0 < level < 1:
         raise ValueError("Require 0 < beta < 1")
+    if checkpoint is not None:
+        if (
+            not isinstance(checkpoint, (str, os.PathLike))
+            or not str(checkpoint).strip()
+        ):
+            raise ValueError("Provide a nonempty checkpoint path")
+        # A callback may change the working directory. Anchor both the
+        # ledger and its lock now, without resolving symlinks.
+        checkpoint = Path(checkpoint).absolute()
+        _check_checkpoint(checkpoint)
     if checkpoint and candidate is not None and not version:
         raise ValueError(
             "Specify a frozen model, prompt and grader version for live checkpoints"

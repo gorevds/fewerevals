@@ -6,8 +6,8 @@ import http.client
 import json
 import os
 import re
+from inspect import signature
 from urllib.parse import urlsplit
-
 
 _DEFAULTS = {
     "openai": ("https://api.openai.com/v1", "OPENAI_API_KEY"),
@@ -234,6 +234,12 @@ def _prepare(
 
 def validate(**options):
     """Check configuration and credential availability without sending a request."""
+    unknown = options.keys() - (signature(_prepare).parameters.keys() - {"prompt"})
+    if unknown:
+        raise ValueError("Unknown settings: " + ", ".join(sorted(unknown)))
+    missing = {"provider", "model"} - options.keys()
+    if missing:
+        raise ValueError("Missing settings: " + ", ".join(sorted(missing)))
     _prepare("", **options)
 
 

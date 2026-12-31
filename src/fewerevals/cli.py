@@ -121,7 +121,7 @@ def parse():
             p.add_argument(
                 "--paper",
                 action="store_true",
-                help="Include the three discrete prefix rules from v12.1",
+                help="Include the three discrete prefix rules from v12.2",
             )
         p.add_argument("--first-rate", type=float)
         p.add_argument(
@@ -231,7 +231,7 @@ def readconfig(path):
         raise ValueError("Require one configuration object")
     for key in ("file", "new", "checkpoint", "promptfoo"):
         if obj.get(key) is not None:
-            if not isinstance(obj[key], str):
+            if not isinstance(obj[key], str) or not obj[key].strip():
                 raise ValueError(f"Configure {key} as a path")
             obj[key] = Path(path).parent / obj[key]
     return obj
@@ -298,10 +298,13 @@ def execute(settings, *, live=False):
             from .connectors.models import validate
             from .evaluate import score
 
-            validate(**model)
-            if judge is not None:
-                validate(**judge)
-            else:
+            for name, options in (("model", model), ("judge", judge)):
+                if options is not None:
+                    try:
+                        validate(**options)
+                    except ValueError as exc:
+                        raise ValueError(f"Invalid {name} settings. {exc}") from exc
+            if judge is None:
                 for r in rows:
                     score("", r["expected"], grader)
             fn = model_callback(model, grader=grader, judge=judge)
@@ -312,7 +315,17 @@ def execute(settings, *, live=False):
     unused = cfg.keys() - (signature(run).parameters.keys() - {"cases", "candidate"})
     if unused:
         raise ValueError("Unknown or unused settings: " + ", ".join(sorted(unused)))
-    return run(rows, fn, **cfg)
+    try:
+        return run(rows, fn, **cfg)
+    except OSError as exc:
+        if cfg.get("checkpoint") is None:
+            raise
+        # Provider exceptions are handled in the runtime. Never print raw
+        # storage exceptions or paths in the CLI or dashboard.
+        raise CheckpointError(
+            "Checkpoint storage failed. Check free space and permissions. "
+            "Reconcile pending requests before retrying."
+        ) from exc
 
 
 def publish(platform, report, project, run_name, upload):
@@ -458,7 +471,9 @@ def command(a):
                     "Use -k, --seed and --beta for fixed-sample comparison"
                 )
             try:
-                alpha = float(Fraction(a.beta or "0.05"))
+                alpha = Fraction("0.05" if a.beta is None else a.beta)
+                if not 0 < alpha < 1:
+                    raise ValueError
             except (ValueError, ZeroDivisionError) as exc:
                 raise ValueError("Require 0 < beta < 1") from exc
             report = analyze(rows, k=a.k, seed=a.seed or 0, alpha=alpha)
