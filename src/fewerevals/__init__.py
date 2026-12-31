@@ -16,7 +16,7 @@ from .data import load, pair, demo
 from .runtime import run
 from .metrics import compare
 
-__version__ = "2.0.0rc3"
+__version__ = "2.0.0rc4"
 __all__ = [
     "DEPENDENCE",
     "PREFIX_RULES",

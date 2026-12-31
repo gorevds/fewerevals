@@ -6,8 +6,8 @@ import http.client
 import json
 import os
 import re
+from inspect import signature
 from urllib.parse import urlsplit
-
 
 _DEFAULTS = {
     "openai": ("https://api.openai.com/v1", "OPENAI_API_KEY"),
@@ -109,7 +109,9 @@ def _post(endpoint, suffix, headers, body, timeout):
 def _count(usage, key, *extras):
     if usage is None or usage.get(key) is None:
         return None
-    values = [usage[key]] + [usage.get(name, 0) for name in extras]
+    # Providers may send null for an optional counter, such as unused caching.
+    extra = [usage.get(name) for name in extras]
+    values = [usage[key]] + [n for n in extra if n is not None]
     if any(type(n) is not int or n < 0 for n in values):
         raise ValueError()
     return sum(values)
@@ -232,6 +234,12 @@ def _prepare(
 
 def validate(**options):
     """Check configuration and credential availability without sending a request."""
+    unknown = options.keys() - (signature(_prepare).parameters.keys() - {"prompt"})
+    if unknown:
+        raise ValueError("Unknown settings: " + ", ".join(sorted(unknown)))
+    missing = {"provider", "model"} - options.keys()
+    if missing:
+        raise ValueError("Missing settings: " + ", ".join(sorted(missing)))
     _prepare("", **options)
 
 

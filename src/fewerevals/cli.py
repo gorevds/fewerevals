@@ -1,16 +1,26 @@
 """FewerEvals command line. Local runs never submit network requests."""
 
 import argparse
+from fractions import Fraction
 from importlib import import_module
 from importlib.util import find_spec
 from importlib.resources import files
+from inspect import signature
 from pathlib import Path
 import json
 import shutil
 import sys
 from . import __version__, load, pair, demo, run
 from .core import DEPENDENCE
-from .runtime import RULES, EXACT, RANK, SEQUENTIAL, save, _digest
+from .runtime import (
+    RULES,
+    EXACT,
+    RANK,
+    SEQUENTIAL,
+    CheckpointError,
+    save,
+    _digest,
+)
 from .data import FORMATS, strict_json
 from .evaluate import model_callback, analyze, benchmark, sensitivity
 
@@ -111,7 +121,7 @@ def parse():
             p.add_argument(
                 "--paper",
                 action="store_true",
-                help="Include the three discrete prefix rules from v12.1",
+                help="Include the three discrete prefix rules from v12.2",
             )
         p.add_argument("--first-rate", type=float)
         p.add_argument(
@@ -220,7 +230,9 @@ def readconfig(path):
     if not isinstance(obj, dict):
         raise ValueError("Require one configuration object")
     for key in ("file", "new", "checkpoint", "promptfoo"):
-        if key in obj:
+        if obj.get(key) is not None:
+            if not isinstance(obj[key], str) or not obj[key].strip():
+                raise ValueError(f"Configure {key} as a path")
             obj[key] = Path(path).parent / obj[key]
     return obj
 
@@ -286,10 +298,13 @@ def execute(settings, *, live=False):
             from .connectors.models import validate
             from .evaluate import score
 
-            validate(**model)
-            if judge is not None:
-                validate(**judge)
-            else:
+            for name, options in (("model", model), ("judge", judge)):
+                if options is not None:
+                    try:
+                        validate(**options)
+                    except ValueError as exc:
+                        raise ValueError(f"Invalid {name} settings. {exc}") from exc
+            if judge is None:
                 for r in rows:
                     score("", r["expected"], grader)
             fn = model_callback(model, grader=grader, judge=judge)
@@ -297,7 +312,20 @@ def execute(settings, *, live=False):
         cfg["version"] = _digest([provider_id, cfg.get("version")])
     elif judge:
         raise ValueError("A judge requires a candidate model")
-    return run(rows, fn, **cfg)
+    unused = cfg.keys() - (signature(run).parameters.keys() - {"cases", "candidate"})
+    if unused:
+        raise ValueError("Unknown or unused settings: " + ", ".join(sorted(unused)))
+    try:
+        return run(rows, fn, **cfg)
+    except OSError as exc:
+        if cfg.get("checkpoint") is None:
+            raise
+        # Provider exceptions are handled in the runtime. Never print raw
+        # storage exceptions or paths in the CLI or dashboard.
+        raise CheckpointError(
+            "Checkpoint storage failed. Check free space and permissions. "
+            "Reconcile pending requests before retrying."
+        ) from exc
 
 
 def publish(platform, report, project, run_name, upload):
@@ -442,7 +470,13 @@ def command(a):
                 raise ValueError(
                     "Use -k, --seed and --beta for fixed-sample comparison"
                 )
-            report = analyze(rows, k=a.k, seed=a.seed or 0, alpha=float(a.beta or 0.05))
+            try:
+                alpha = Fraction("0.05" if a.beta is None else a.beta)
+                if not 0 < alpha < 1:
+                    raise ValueError
+            except (ValueError, ZeroDivisionError) as exc:
+                raise ValueError("Require 0 < beta < 1") from exc
+            report = analyze(rows, k=a.k, seed=a.seed or 0, alpha=alpha)
         else:
             if not a.file:
                 options = {"drop": 15, "first_rate": 0.5, "orders": 5, **options}
@@ -471,7 +505,14 @@ def main(argv=None):
         msg = (
             str(e)
             if isinstance(
-                e, (ValueError, FileNotFoundError, FileExistsError, ImportError)
+                e,
+                (
+                    ValueError,
+                    FileNotFoundError,
+                    FileExistsError,
+                    ImportError,
+                    CheckpointError,
+                ),
             )
             else type(e).__name__
         )

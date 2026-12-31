@@ -1,6 +1,6 @@
 """Finite null distributions and order corrections for prefix audits.
 
-See Section 4 and Appendices L.7–8 of the v12.1 regression audit paper.
+See Section 4 and Appendices L.7–8 of the v12.2 regression audit paper.
 Every calculation uses only eligible row designs and the predeclared level.
 """
 

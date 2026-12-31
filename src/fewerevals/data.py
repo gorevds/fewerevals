@@ -126,7 +126,9 @@ def load(path, format="auto", *, score_key=None, task=None):
                     ("input_tokens", int),
                     ("output_tokens", int),
                 ):
-                    if c in row:
+                    if row.get(c) == "":
+                        del row[c]
+                    elif c in row:
                         row[c] = t(row[c])
         elif format == "json":
             rows = strict_json(f.read())
@@ -137,7 +139,8 @@ def load(path, format="auto", *, score_key=None, task=None):
     for row in rows:
         if format == "reliagate":
             if (
-                type(row.get("success")) is not bool
+                "task_id" not in row
+                or type(row.get("success")) is not bool
                 or type(row.get("attempt")) is not int
                 or row["attempt"] < 0
                 or not isinstance(row.get("metadata", {}), dict)

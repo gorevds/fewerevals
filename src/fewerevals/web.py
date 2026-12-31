@@ -11,7 +11,7 @@ import webbrowser
 import xml.etree.ElementTree as ET
 from .data import load, pair, demo
 from .evaluate import benchmark, sensitivity
-from .runtime import run, EXACT
+from .runtime import run, EXACT, CheckpointError
 
 
 def junit(report):
@@ -187,7 +187,7 @@ class Handler(BaseHTTPRequestHandler):
         except Exception as exc:
             detail = (
                 str(exc)
-                if isinstance(exc, ValueError)
+                if isinstance(exc, (ValueError, CheckpointError))
                 else "Check your files and configuration"
             )
             return self.send(json.dumps(dict(error=detail[:250])), 400)

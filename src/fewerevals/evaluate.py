@@ -17,16 +17,20 @@ def score(output, expected, method="exact"):
             raise ValueError("Empty substring")
         return int(expected.casefold() in str(output).casefold())
     if method == "json":
-        expected = strict_json(expected) if isinstance(expected, str) else expected
-        try:
-            got = strict_json(output) if isinstance(output, str) else output
-        except ValueError:
-            return 0
 
         def normalized(o):
+            if isinstance(o, str):
+                o = strict_json(o)
             return json.dumps(o, allow_nan=False, sort_keys=True, separators=(",", ":"))
 
-        return int(normalized(got) == normalized(expected))
+        try:
+            reference = normalized(expected)
+        except (TypeError, ValueError, RecursionError) as exc:
+            raise ValueError("Invalid expected JSON for the grader") from exc
+        try:
+            return int(normalized(output) == reference)
+        except (TypeError, ValueError, RecursionError):
+            return 0
     raise ValueError("Use exact, contains or json")
 
 
@@ -63,8 +67,8 @@ def model_callback(model, *, grader="exact", judge=None):
 def analyze(cases, **options):
     a, b = defaultdict(list), defaultdict(list)
     for (name, _), row in index(cases).items():
-        a[name].append(bit(row["old"]))
-        b[name].append(bit(row["candidate"]))
+        a[name].append(bit(row.get("old")))
+        b[name].append(bit(row.get("candidate")))
     return compare(a, b, **options)
 
 
@@ -257,8 +261,8 @@ def sensitivity(
     # Calculate the reference separately from all stopping logic.
     rows = defaultdict(list)
     for r in bank:
-        bit(r["old"])
-        bit(r["candidate"])
+        bit(r.get("old"))
+        bit(r.get("candidate"))
         rows[r["task"]].append(r)
     truth = set()
     losses = {}

@@ -1,4 +1,4 @@
-"""Compare batch replay with the serial audit from the v12.1 paper, offline."""
+"""Compare batch replay with the serial audit from the v12.2 paper, offline."""
 
 import argparse
 import csv
@@ -27,7 +27,7 @@ def checked_file(paper, name):
             f"Missing {path}. Supply the paper directory containing checks/."
         )
     if sha256(path.read_bytes().replace(b"\r\n", b"\n")).hexdigest() != FILES[name]:
-        raise SystemExit(f"Expected the v12.1 version of {path}.")
+        raise SystemExit(f"Expected the v12.2 version of {path}.")
     return path
 
 
@@ -198,7 +198,7 @@ def main(paper, include_banks, certificates):
     for label, count in counts.items():
         print(f"{count:>6,} batch replays ({label})")
     print(
-        f"PASS {sum(counts.values()):,} lists and per-row prefix vectors against v12.1"
+        f"PASS {sum(counts.values()):,} lists and per-row prefix vectors against v12.2"
     )
     if certificates:
         print(f"PASS {sum(counts.values()):,} certificates against submitted grades")
