@@ -11,7 +11,7 @@ Use the finite-list rules when the question is which rows on a frozen bank cross
 
 ## Finite bank audits
 
-The [v12.2 paper](https://github.com/dolonet/dng_math/blob/ai-regression-audit/v12.2/papers/ai-regression-audit/src/ARTICLE.md) asks how many grades determine a fixed list. For a row with n attempts, let h be the number of failures required to establish a loss. In repeated mode h is the historical failure count plus the requested drop. In paired mode only previous wins enter the row, and h is the requested number of lost wins. A row with h greater than n is ineligible.
+The [companion paper](paper-checks.md) asks how many grades determine a fixed list. For a row with n attempts, let h be the number of failures required to establish a loss. In repeated mode h is the historical failure count plus the requested drop. In paired mode only previous wins enter the row, and h is the requested number of lost wins. A row with h greater than n is ineligible.
 
 Choose `exact` for the whole loss list without a wave cap, or an exact batch policy such as `adaptive` for a fixed number of waves. Statistical prefix rules can omit losses. They report a task only after observing h failures. Their level limits the probability of at least one omission in one audit under the stated order model. Freeze the grader and trials, then allocate that risk across releases before reading grades.
 

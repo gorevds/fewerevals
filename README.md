@@ -1,22 +1,33 @@
 # FewerEvals 2.0.0rc4
 
-Check a model, prompt or agent update against a frozen bank. Identify affected tasks, put a ceiling on new evaluations and stop once the selected decision is known. This private research candidate ships with a local interface, Python API, command line, tests and reproducible comparisons.
+Check a model, prompt or agent update against a frozen bank. Identify affected tasks, put a ceiling on new evaluations and stop once the selected decision is known. This release candidate includes a local interface, Python API, command line, tests and reproducible comparisons.
 
-[English demo](https://fewerevals.gorev.space/?lang=en) · [Russian demo](https://fewerevals.gorev.space/?lang=ru) · [Research paper](https://github.com/dolonet/dng_math/blob/ai-regression-audit/v12.2/papers/ai-regression-audit/src/ARTICLE.md) · [Evaluation rules](docs/statistics.md) · [Reproducible comparisons](docs/comparison.md)
+[English demo](https://fewerevals.gorev.space/?lang=en) · [Russian demo](https://fewerevals.gorev.space/?lang=ru) · [Paper and verification](docs/paper-checks.md) · [Evaluation rules](docs/statistics.md) · [Reproducible comparisons](docs/comparison.md)
 
-The paper studies when a fixed evaluation list is determined by partial results. The library adds application adapters, a local dashboard and release checks. Its example banks are synthetic. Run `python3 -B demo/generate.py` to rebuild both the website data and the self-contained [Demo.html](Demo.html). Both include 10 rules, 5 loss thresholds and 4 discounts. The language switch keeps the selected rule, task and settings. The authors keep the manuscript and the original study archive separately.
+Dmitrii Gorev’s *Least-cost certificates for AI regression audits* studies when partial results determine a fixed list of regressions. The library adds application adapters, a local dashboard and release checks. Its example banks are synthetic. Run `python3 -B demo/generate.py` to rebuild both the website data and the self-contained [Demo.html](Demo.html). Both include 10 rules, 5 loss thresholds and 4 discounts. The language switch keeps the selected rule, task and settings.
+
+## Try it with Python 3.10+
+
+Install the tagged release candidate in a virtual environment and run the synthetic example. The example makes no model calls.
+
+```sh
+python3 -m pip install https://github.com/gorevds/fewerevals/archive/refs/tags/v2.0.0rc4.zip
+fewerevals demo --paper --html comparison.html
+```
+
+Open `comparison.html` to compare decisions and evaluation counts. To work from source, [download the repository](https://github.com/gorevds/fewerevals/archive/refs/heads/main.zip) or clone it with `git clone https://github.com/gorevds/fewerevals.git`.
 
 ## New in this candidate
 
 Fixed-sample comparisons retain fractional thresholds through the decision. Empty CSV measurements remain unknown. Invalid archives fail before dispatch. Checkpoint errors now indicate when to reconcile previous requests. Use a single regular ledger file, without symbolic links or hard links. See [recovery instructions](docs/operations.md).
 
-The [v12.2 prefix rules](docs/statistics.md#finite-bank-audits) include `pooled`, `cal-pooled` and `cal-hochberg`. All three can omit real losses. Keep the default exact decision if every loss matters. To compare the three methods on synthetic grades without model calls, run this from the checkout.
+The [statistical prefix rules](docs/statistics.md#finite-bank-audits) include `pooled`, `cal-pooled` and `cal-hochberg`. All three can omit real losses. Keep the default exact decision if every loss matters. To compare the three methods on synthetic grades without model calls, run this from the checkout.
 
 ```sh
 python3 start.py demo --paper --html comparison.html
 ```
 
-The [offline checker](docs/paper-checks.md) compares the product against the paper's serial code. An earlier product snapshot remains available at [v2.0.0rc2](https://github.com/gorevds/fewerevals/tree/v2.0.0rc2).
+The [offline checker](docs/paper-checks.md) compares the product against the paper's serial code. The paper’s optional product comparison pins [v2.0.0rc3](https://github.com/gorevds/fewerevals/tree/v2.0.0rc3).
 
 ## First run
 
@@ -25,7 +36,7 @@ The [offline checker](docs/paper-checks.md) compares the product against the pap
 3. The demo deliberately fails on **case-41** and **case-42**. Choose CSV and select [cases.csv](examples/quickstart/cases.csv). Set **Loss count** to 2 and run. The decision is PASS. Change the count to 1 and run again. A previously correct answer now fails, so the decision is FAIL.
 4. Save JSON or use the CLI to produce HTML and JUnit. The dashboard can repeat an evaluation on 20 different orders of the same observations. Rerunning archived grades never changes what was already billed.
 
-Run the first two commands from the repository root with Python 3.10 or later. Use a virtual environment and substitute its Python command if needed. The first two commands work offline. For the optional installation and CI example, build the wheel from this checkout or use the matching wheel in the private kit. Building may download packaging tools.
+Run the first two commands from the repository root with Python 3.10 or later. Use a virtual environment and substitute its Python command if needed. The first two commands work offline. For the optional installation and CI example, build the wheel from this checkout. Building may download packaging tools.
 
 ```sh
 python3 start.py doctor
@@ -103,4 +114,4 @@ This replays the saved data locally. For live evaluation, stop the panel and edi
 
 ## What has been tested
 
-The [package comparison](docs/comparison.md) and [follow-up analysis](docs/improvements.md) provide scripts, synthetic inputs, decisions, prices and order sensitivity. Read [verification](docs/verification.md) for checked versions, remaining gaps and reproduction. An adaptive forecast can lose to a simple discounted full order. Evaluate actual provider bills and overhead on held-out releases before changing a production gate. This build has no production deployment or public package release.
+The [package comparison](docs/comparison.md) and [follow-up analysis](docs/improvements.md) provide scripts, synthetic inputs, decisions, prices and order sensitivity. Read [verification](docs/verification.md) for checked versions, remaining gaps and reproduction. An adaptive forecast can lose to a simple discounted full order. Evaluate actual provider bills and overhead on held-out releases before changing a production gate. This research release candidate has not been validated in production.

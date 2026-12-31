@@ -1,12 +1,17 @@
-# Compare the batch engine with the v12.2 serial audit
+# Least-cost certificates for AI regression audits
 
-The [optional checker](../benchmarks/verify_paper.py) uses a local copy of
-[Least-cost certificates for AI regression audits, v12.2](https://github.com/dolonet/dng_math/tree/ai-regression-audit/v12.2/papers/ai-regression-audit).
-Access to the draft is required. From the FewerEvals source root, point
-`PAPER` at the trusted paper directory containing `checks/online.py`.
+Dmitrii Gorev’s paper studies how many evaluations an auditor must buy to reproduce a given list of regressions. Reproducing a statistical decision exactly can still miss a real loss. See [the decision rules](statistics.md#finite-bank-audits) and the [interactive example](https://fewerevals.gorev.space/?lang=en).
+
+## Run the synthetic example
+
+From a FewerEvals checkout, run `python3 start.py demo --paper --html comparison.html`. This example needs neither the paper files nor a provider account.
+
+## Compare the batch engine with the serial audit
+
+The [optional checker](../benchmarks/verify_paper.py) uses the paper’s ancillary files. Set `PAPER` to the extracted `anc` directory containing `checks/online.py` and `reproduction/groups.csv`. The two files are identical in manuscript versions 12.2 and 12.3, so the checker reports 12.2 for both.
 
 ```sh
-PAPER=/path/to/dng_math/papers/ai-regression-audit
+PAPER=/path/to/anc
 python3 -IB benchmarks/verify_paper.py "$PAPER"
 python3 -IB benchmarks/verify_paper.py "$PAPER" --banks --certificates
 ```
@@ -48,3 +53,12 @@ correction. This is a counterexample to ignoring dependence.
 64 and unlimited. These finite checks establish agreement on the tested
 inputs. They do not reconstruct historical orders, estimate deployment
 savings or prove risk control for a live system.
+
+## Reproduce the paper’s pinned comparison
+
+The additional script in the paper’s ancillary files targets [v2.0.0rc3](https://github.com/gorevds/fewerevals/tree/77c28def5b401708ba0e869965a6542084d8ca93). Keep that checkout separate from the current library. With `PAPER` set as above, run these commands from a directory where `fewerevals-rc3` does not yet exist.
+
+```sh
+git clone --branch v2.0.0rc3 --depth 1 https://github.com/gorevds/fewerevals.git fewerevals-rc3
+python3 -IB "$PAPER/reproduction/compare_product.py" "$PWD/fewerevals-rc3"
+```
