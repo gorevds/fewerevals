@@ -41,10 +41,12 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:430px;overflow:auto}
 <div id="upload" hidden><label>Combined file or baseline<input id="before" type="file"></label><label>Candidate export, if separate<input id="after" type="file"></label><label>Score key, if multiple<input id="score" placeholder="correctness"></label>
 <p class="note">Combined CSV columns: task, id, old, candidate. Use two files for platform exports. Grades must be 0 or 1. Inspect accepts JSON here.</p></div>
 <label>Outcome<select id="mode"><option value="repeated">Drop in successful trials</option><option value="paired">Lost previously correct items</option></select></label>
-<label>Policy<select id="rule"><optgroup label="Exact list"><option value="adaptive">Adaptive batches</option><option value="guard">Guard · flag either loss</option><option value="dual">Dual · separate both losses</option><option value="minimax">Minimax</option><option value="static">Preplanned batches</option><option value="exact">Exact prefix</option><option value="full">Full roster (paired: old wins)</option></optgroup><optgroup label="Statistical list"><option value="one-look">One look</option><option value="fixed">Bonferroni</option><option value="hochberg">Hochberg</option><option value="closed">Closed Simes</option></optgroup></select></label>
+<label>Policy<select id="rule"><optgroup label="Exact list"><option value="adaptive">Adaptive batches</option><option value="guard">Guard · flag either loss</option><option value="dual">Dual · separate both losses</option><option value="minimax">Minimax</option><option value="static">Preplanned batches</option><option value="exact">Exact prefix</option><option value="full">Full roster (paired: old wins)</option></optgroup><optgroup label="Statistical list"><option value="one-look">One look</option><option value="fixed">Bonferroni</option><option value="hochberg">Hochberg</option><option value="closed">Closed Simes</option><option value="cal-hochberg">Calibrated Hochberg</option><option value="pooled">Pooled</option><option value="cal-pooled">Calibrated pooled</option></optgroup></select></label>
+<label id="dependenceField" hidden>Row permutations<select id="dependence"><option value="independent">Independent uniform</option><option value="marginal">Uniform, dependence allowed</option><option value="marginal-grid">Uniform, common design grid</option></select></label>
 <div class="two"><label>Loss count<input id="drop" type="number" min="1" value="15"></label><label>Order cap<input id="orders" type="number" min="1" max="10" value="5"></label>
 <label>First price %<input id="rate" type="number" min="0" max="100" value="50"></label><label>Risk %<input id="risk" type="number" value="1" min="0.000001" step="any" max="99"></label></div>
 <label><input id="matrix" type="checkbox" checked>Compare threshold policies</label>
+<label><input id="paper" type="checkbox" checked>Include discrete rules (up to 200 trials)</label>
 <label><input id="repeat" type="checkbox">Test 20 orders on this bank</label>
 <button class="primary" id="run">Run comparison</button>
 <button id="configured" hidden>Run configured project</button>
@@ -73,6 +75,7 @@ function render(r){
  let note=r.reason||(r.target==='guard'?'Any formerly perfect task that now fails is also flagged. The comparison below checks the threshold alone.':r.target==='dual'?'Exact union. Threshold losses: '+r.threshold_regressions.length+'. Previously perfect tasks with failures: '+r.consistency_losses.length+'. The comparison below checks the threshold alone.':r.target==='finite-list'?'Exact for the supplied grades and threshold.':r.target==='statistical-list'?'Statistical exclusions can hide true losses.':'Sequential monitor. Some tasks may remain undecided.');
  if(r.order==='replay'&&r.target==='statistical-list')note+=' Fixed replay order. No prospective risk claim.';
  if(r.drop!=null)note+=' Loss threshold '+r.drop+'. Eligible slots: '+fmt(r.eligible)+' of '+fmt(r.enrolled)+'.';if(r.replay)note+=' Completed exports have already been paid for.';
+ if(r.effective_allowance)note+=' Permutations: '+r.dependence+'. Requested level '+r.allowance+'. '+(r.effective_allowance.length>70?'See the exported JSON for the exact effective level.':'Effective level '+r.effective_allowance+'.');
  if(r.comparison_warning)note+=' Comparison unavailable. '+r.comparison_warning;
  if(r.flat_census!=null)note+=' Modeled bill '+fmt(r.flat_units)+' units vs '+fmt(r.flat_census)+' for a single full order.';
  if(r.latency_sum_ms!=null)note+=' Total request time '+fmt(r.latency_sum_ms)+' ms.';
@@ -83,12 +86,13 @@ function render(r){
    const z=r.sensitivity,c=card('How much does trial order matter?');
    grid(c,['Policy','Lowest bill','Mean','Highest','Full order','Cheaper','Costlier','With misses'],[[z.rule,fmt(z.minimum),fmt(z.mean),fmt(z.maximum),fmt(z.census),z.cheaper,z.more_expensive,z.missed_orders]]);
    c.append(el('p','Counts across '+z.repeats+' permutations of the same grades. These are replay checks on one bank. They cannot forecast risk on future releases.','note'));
+   if(z.loss_profile?.length)grid(c,['Lost wins','Flagged by full check','Task replays','Missed'],z.loss_profile.map(v=>[v.loss,v.tasks,fmt(v.exposures),fmt(v.misses)]));
  }
  if(r.comparison){
   const c=card('Which policy used fewer grades?'),full=r.comparison[0].calls;
-  grid(c,['Policy','Grades','Volume','Waves','Bill change','Missed'],r.comparison.map(v=>{
+  grid(c,['Policy','Grades','Volume','Waves','Bill change','Missed','Correction'],r.comparison.map(v=>{
    let bar=el('span','','bar'),ink=el('b','',v.target==='finite-list'?'':'risk');ink.style.width=(100*v.calls/(full||1))+'%';bar.append(ink);
-   return [v.rule,fmt(v.calls),bar,v.rounds,v.flat_saving==null?'—':(-100*v.flat_saving).toFixed(2)+'%',v.missed==null?'—':v.missed.length]}));
+   return [v.rule,fmt(v.calls),bar,v.rounds,v.flat_saving==null?'—':(-100*v.flat_saving).toFixed(2)+'%',v.missed==null?'—':v.missed.length,v.dependence||'n/a']}));
   c.append(el('p','Green shows exact policies. Blue shows statistical policies. Bill change uses a flat unit price and the selected first-wave discount. Misses are observed on this order only.','note'));
  }
  if(r.tasks&&r.rule){
@@ -105,12 +109,22 @@ async function run(configured){
  if(configured&&init.live&&!confirm('Send the configured live requests? This may incur charges.'))return;
  $('notice').textContent='';$('run').disabled=$('configured').disabled=$('download').disabled=true;$('run').textContent='Running…';$('view').replaceChildren();
  try{
-  const data=configured?{configured:true,confirm:init.live}:{format:$('format').value,rule:$('rule').value,mode:$('mode').value,drop:+$('drop').value,orders:+$('orders').value,first_rate:+$('rate').value/100,beta:+$('risk').value/100,compare:$('matrix').checked,sensitivity:$('repeat').checked,seed:7,score_key:$('score').value,before:await asfile('before'),after:await asfile('after')};
+  const data=configured?{configured:true,confirm:init.live}:{format:$('format').value,rule:$('rule').value,dependence:$('dependence').value,paper:$('paper').checked,mode:$('mode').value,drop:+$('drop').value,orders:+$('orders').value,first_rate:+$('rate').value/100,beta:+$('risk').value/100,compare:$('matrix').checked,sensitivity:$('repeat').checked,seed:7,score_key:$('score').value,before:await asfile('before'),after:await asfile('after')};
   if(!configured&&data.format!=='demo'&&!data.before)throw Error('Choose a baseline or combined file');
   const response=await fetch('run',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});const result=await response.json();if(!response.ok)throw Error(result.error||'Run failed');render(result)
  }catch(e){$('notice').textContent=e.message}finally{$('run').disabled=false;$('configured').disabled=false;$('run').textContent='Run comparison'}
 }
 $('format').onchange=()=>{$('upload').hidden=$('format').value==='demo';$('drop').value=$('upload').hidden?15:1;$('rate').value=$('upload').hidden?50:100};
+function syncPolicy(){
+ const rule=$('rule').value, statistical=['fixed','hochberg','closed','cal-hochberg','pooled','cal-pooled'].includes(rule);
+ $('dependenceField').hidden=!statistical;
+ $('dependence').options[2].disabled=rule==='closed';
+ if(!statistical)$('dependence').value='independent';
+ if(rule==='closed'&&$('dependence').value==='marginal-grid')$('dependence').value='marginal';
+ $('orders').disabled=statistical||rule==='exact'||rule==='full';
+ if(['cal-hochberg','pooled','cal-pooled'].includes(rule))$('paper').checked=true;
+}
+$('rule').onchange=syncPolicy;syncPolicy();
 $('run').onclick=()=>run(false);$('configured').onclick=()=>run(true);
 if(init.report){$('form').hidden=true;$('layout').className='solo';$('local').textContent='Portable report';render(init.report)}
 else{$('configured').hidden=!init.configured;if(init.live){$('configured').textContent='Run live project';$('local').textContent='Live project enabled'}run(false)}

@@ -17,10 +17,10 @@ import time
 from . import core, calendar, firstlook, planner, certificate
 from .data import bit, index, strict_json
 
-RANK = ("exact", "fixed", "hochberg", "closed")
+RANK = core.PREFIX_RULES
 EXACT = ("guard", "dual", "full", "exact", "minimax", "adaptive", "static")
 SEQUENTIAL = ("sprt", "paired", "precision")
-RULES = EXACT + ("one-look", "fixed", "hochberg", "closed") + SEQUENTIAL
+RULES = EXACT + ("one-look",) + RANK[1:] + SEQUENTIAL
 
 
 def _num(v):
@@ -203,6 +203,7 @@ def run(
     orders=3,
     mode="repeated",
     beta=None,
+    dependence="independent",
     seed=None,
     workers=1,
     max_calls=None,
@@ -232,8 +233,18 @@ def run(
         raise ValueError("Use repeated mode for sequential monitors")
     if width is not None and rule not in RANK:
         raise ValueError("width applies to uncapped prefix rules")
-    for v, l in [(orders, 1), (drop, 1), (workers, 1), (max_calls, 0), (width, 1)]:
-        if v is not None and (type(v) is not int or v < l):
+    if dependence not in core.DEPENDENCE or (
+        dependence != "independent" and rule not in RANK[1:]
+    ):
+        raise ValueError("Choose a dependence setting for a statistical prefix rule")
+    for v, minimum in [
+        (orders, 1),
+        (drop, 1),
+        (workers, 1),
+        (max_calls, 0),
+        (width, 1),
+    ]:
+        if v is not None and (type(v) is not int or v < minimum):
             raise ValueError("Invalid integer limit")
     if orders is None or workers is None or drop is None:
         raise ValueError("Invalid integer limit")
@@ -250,7 +261,10 @@ def run(
         raise ValueError("Specify a risk allowance for statistical rules")
     if beta is not None and rule in EXACT:
         raise ValueError("Exact policies do not use beta")
-    level = Fraction(str(beta)) if beta is not None else Fraction(1, 100)
+    try:
+        level = Fraction(str(beta)) if beta is not None else Fraction(1, 100)
+    except (ValueError, ZeroDivisionError) as exc:
+        raise ValueError("Require 0 < beta < 1") from exc
     if not 0 < level < 1:
         raise ValueError("Require 0 < beta < 1")
     if checkpoint and candidate is not None and not version:
@@ -286,6 +300,9 @@ def run(
         sequential=sequential,
         width=width,
     )
+    # Keep the identity of independent checkpoints made before this option.
+    if dependence != "independent":
+        settings["dependence"] = dependence
     digest = _digest([settings, list(table.values())])
     specs = {}
     for name, row in roster.items():
@@ -336,11 +353,28 @@ def run(
                     seen.update(ans)
                     return ans
 
-                options = dict(rule=rule, beta=level, width=width)
+                options = dict(
+                    rule=rule, beta=level, width=width, dependence=dependence
+                )
                 raw = core.replay(specs, submit, **options)
+                if rule != "exact":
+                    settings["effective_allowance"] = core.fraction_text(
+                        raw.effective_beta
+                    )
                 if raw.status != "COMPLETE":
                     raise Deferred(notice[0] if notice else raw.reason)
                 certificate.verify(raw, specs, mode="REPLAY", grades=seen, **options)
+                if rule != "exact":
+                    if raw.cutoff is not None:
+                        settings["raw_cutoff"] = core.fraction_text(raw.cutoff)
+                    for z in raw.records:
+                        details[z.row] = {"raw_p": core.fraction_text(z.p)}
+                        if raw.cutoff is None:
+                            details[z.row]["raw_cutoff"] = (
+                                None
+                                if z.cutoff is None
+                                else core.fraction_text(z.cutoff)
+                            )
                 state.update(
                     {
                         z.row: ("EXCLUDED" if z.status == "PAUSED" else z.status)
@@ -544,7 +578,9 @@ def _report(log, state, specs, roster, details, reason, settings, rate, ip, op, 
             failures=len(a) - wins,
             threshold=None if rule in SEQUENTIAL else specs[t].failures,
         )
-        if t in details:
+        if t in details and rule in RANK:
+            tasks[t].update(details[t])
+        elif t in details:
             tasks[t]["monitor"] = details[t]
     losses = [t for t, s in state.items() if s in ("VERIFIED", "FAIL")]
     unresolved = any(s in ("INCONCLUSIVE", "UNRESOLVED") for s in state.values())
@@ -557,6 +593,12 @@ def _report(log, state, specs, roster, details, reason, settings, rate, ip, op, 
             if yes == no or yes != (t in losses):
                 raise RuntimeError("Exact evidence mismatch")
     extra = {}
+    if rule in RANK[1:]:
+        extra.update(
+            dependence=settings.get("dependence", "independent"),
+            effective_allowance=settings["effective_allowance"],
+            raw_cutoff=settings.get("raw_cutoff"),
+        )
     if rule == "dual":
         guard = [
             t for t, z in tasks.items() if z["old"] == z["n"] and z["failures"] > 0

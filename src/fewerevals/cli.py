@@ -9,7 +9,8 @@ import json
 import shutil
 import sys
 from . import __version__, load, pair, demo, run
-from .runtime import RULES, EXACT, save, _digest
+from .core import DEPENDENCE
+from .runtime import RULES, EXACT, RANK, SEQUENTIAL, save, _digest
 from .data import FORMATS, strict_json
 from .evaluate import model_callback, analyze, benchmark, sensitivity
 
@@ -50,7 +51,7 @@ def parse():
     check.add_argument("file", type=Path)
     check.add_argument(
         "--rule",
-        choices=EXACT + ("fixed", "closed", "hochberg", "one-look"),
+        choices=EXACT + RANK[1:] + ("one-look",),
         default="adaptive",
     )
     check.add_argument("--mode", choices=("paired", "repeated"), default="repeated")
@@ -60,6 +61,7 @@ def parse():
     check.add_argument("--seed", type=int, default=7)
     check.add_argument("--first-rate", type=float, default=1)
     check.add_argument("--beta")
+    check.add_argument("--dependence", choices=DEPENDENCE, default="independent")
     native = commands.add_parser(
         "rival", help="Run an optional native package on matched trials"
     )
@@ -103,6 +105,14 @@ def parse():
         p.add_argument("--drop", type=int)
         p.add_argument("--mode", choices=("paired", "repeated"))
         p.add_argument("--beta")
+        if cmd != "compare":
+            p.add_argument("--dependence", choices=DEPENDENCE)
+        if cmd in ("demo", "benchmark"):
+            p.add_argument(
+                "--paper",
+                action="store_true",
+                help="Include the three discrete prefix rules from v12.1",
+            )
         p.add_argument("--first-rate", type=float)
         p.add_argument(
             "--orders",
@@ -198,7 +208,9 @@ def init(folder, ci, provider="ollama", model=None, base_url=None):
     if ci:
         dst.parent.mkdir(exist_ok=True)
         shutil.copyfile(wheel, dst)
-    print("Created", folder, "\nRun: fewerevals run --config", folder / "fewerevals.json")
+    print(
+        "Created", folder, "\nRun: fewerevals run --config", folder / "fewerevals.json"
+    )
 
 
 def readconfig(path):
@@ -216,20 +228,7 @@ def readconfig(path):
 def execute(settings, *, live=False):
     """Only trusted control-plane settings enter here. Input records cannot select a provider."""
     cfg = dict(settings)
-    if (
-        cfg.get("rule")
-        in (
-            "exact",
-            "fixed",
-            "hochberg",
-            "closed",
-            "sprt",
-            "precision",
-            "paired",
-            "full",
-        )
-        and "orders" in cfg
-    ):
+    if cfg.get("rule") in RANK + SEQUENTIAL + ("full",) and "orders" in cfg:
         raise ValueError("Order caps apply to batched policies only")
     history = cfg.pop("file", None)
     if not history:
@@ -336,7 +335,9 @@ def command(a):
     if a.action == "init":
         return init(a.folder, a.ci, a.provider, a.model, a.base_url)
     if a.action == "doctor":
-        print(f"FewerEvals {__version__} / Python {sys.version.split()[0]} / core ready")
+        print(
+            f"FewerEvals {__version__} / Python {sys.version.split()[0]} / core ready"
+        )
         for pkg in (
             "langsmith",
             "braintrust",

@@ -3,7 +3,8 @@
 from collections import defaultdict, Counter
 import json
 from .data import index, bit, strict_json
-from .runtime import run, EXACT
+from .core import DEPENDENCE, DISCRETE
+from .runtime import run, EXACT, RANK
 from .metrics import compare
 
 
@@ -86,6 +87,8 @@ def benchmark(
     orders=3,
     seed=7,
     beta=0.01,
+    dependence="independent",
+    paper=False,
     first_rate=1.0,
     **prices,
 ):
@@ -94,6 +97,15 @@ def benchmark(
         raise ValueError("Unknown comparison option")
     if type(seed) is not int:
         raise ValueError("Comparison requires matched seeded orders")
+    if dependence not in DEPENDENCE or type(paper) is not bool:
+        raise ValueError("Invalid benchmark settings")
+    if paper:
+        rules = (*rules, *DISCRETE)
+    if dependence == "marginal-grid":
+        # L.8 has no closed Simes grid. Keep this explicit in the results.
+        closed_dependence = "marginal"
+    else:
+        closed_dependence = dependence
     data = list(index(cases).values())
     output = []
     for rule in dict.fromkeys(("full", *rules)):
@@ -105,6 +117,11 @@ def benchmark(
             seed=seed,
             orders=orders,
             beta=None if rule in EXACT else beta,
+            dependence=closed_dependence
+            if rule == "closed"
+            else dependence
+            if rule in RANK[1:]
+            else "independent",
             first_rate=first_rate,
             **prices,
         )
@@ -132,6 +149,9 @@ def benchmark(
                 complete=r["complete"],
                 target=r["target"],
                 decision=r["decision"],
+                dependence=r.get("dependence"),
+                allowance=r["allowance"],
+                effective_allowance=r.get("effective_allowance"),
                 flat_units=r["flat_units"],
                 cost=r["cost"],
                 flat_saving=None if not ref else 1 - r["flat_units"] / ref,
@@ -221,13 +241,14 @@ def sensitivity(
     mode="repeated",
     orders=3,
     beta=None,
+    dependence="independent",
     first_rate=1.0,
     forecast="beta",
 ):
     """Vary only the within-task order of an already scored bank, never the model."""
     if type(repeats) is not int or not 1 <= repeats <= 1000 or type(seed) is not int:
         raise ValueError("Choose 1 to 1000 orders and a fixed first seed")
-    if rule not in EXACT + ("fixed", "hochberg", "closed", "one-look"):
+    if rule not in EXACT + RANK[1:] + ("one-look",):
         raise ValueError("The order check requires a finite-list rule")
     bank = list(index(cases).values())
     settings = dict(
@@ -240,6 +261,7 @@ def sensitivity(
         bit(r["candidate"])
         rows[r["task"]].append(r)
     truth = set()
+    losses = {}
     for task, records in rows.items():
         loss = sum(
             v["old"] - v["candidate"] for v in records if mode == "repeated" or v["old"]
@@ -249,10 +271,15 @@ def sensitivity(
         )
         if loss >= drop or (rule in ("guard", "dual") and guard):
             truth.add(task)
+            losses[task] = loss
     bills = []
     missed = Counter()
+    severity = Counter()
+    omitted = Counter()
     for i in range(repeats):
-        report = run(bank, rule=rule, seed=seed + i, beta=beta, **settings)
+        report = run(
+            bank, rule=rule, seed=seed + i, beta=beta, dependence=dependence, **settings
+        )
         listed = set(report["regressions"] or [])
         if (
             not report["complete"]
@@ -262,11 +289,17 @@ def sensitivity(
         ):
             raise RuntimeError("Reference list check failed")
         bills.append(report["flat_units"])
-        missed[len(truth - listed)] += 1
+        missing = truth - listed
+        missed[len(missing)] += 1
+        severity.update(losses[task] for task in missing)
+        omitted.update(missing)
     ref = report["flat_census"]
     return dict(
         rule=rule,
         first_seed=seed,
+        dependence=report.get("dependence"),
+        allowance=report["allowance"],
+        effective_allowance=report.get("effective_allowance"),
         repeats=repeats,
         minimum=min(bills),
         maximum=max(bills),
@@ -275,5 +308,13 @@ def sensitivity(
         cheaper=sum(v < ref for v in bills),
         more_expensive=sum(v > ref for v in bills),
         missed_orders=repeats - missed[0],
+        missed_total=sum(severity.values()),
+        missed_by_task=dict(sorted(omitted.items())),
+        loss_profile=[
+            dict(
+                loss=loss, tasks=count, exposures=count * repeats, misses=severity[loss]
+            )
+            for loss, count in sorted(Counter(losses.values()).items())
+        ],
         missed_tasks_histogram={str(k): v for k, v in sorted(missed.items())},
     )

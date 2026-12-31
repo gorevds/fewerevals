@@ -1,13 +1,30 @@
 """Finite audit lists for repeated or paired binary grades. One means success."""
 
+from bisect import bisect_right
 from dataclasses import dataclass
 from fractions import Fraction
 from functools import lru_cache
 from math import comb
 from random import SystemRandom
+from collections import Counter
 from collections.abc import Mapping
 
-__all__ = ["Row", "Report", "paired", "repeated", "audit", "replay"]
+from . import calibration
+
+DISCRETE = ("cal-hochberg", "pooled", "cal-pooled")
+PREFIX_RULES = ("exact", "fixed", "hochberg", "closed") + DISCRETE
+DEPENDENCE = calibration.DEPENDENCE
+
+__all__ = [
+    "Row",
+    "Report",
+    "paired",
+    "repeated",
+    "audit",
+    "replay",
+    "PREFIX_RULES",
+    "DEPENDENCE",
+]
 
 
 @dataclass(frozen=True)
@@ -24,6 +41,7 @@ class Record:
     observed: tuple
     status: str
     p: Fraction
+    cutoff: Fraction | None = None
 
     @property
     def witness(self):
@@ -39,16 +57,31 @@ class Report:
     mode: str
     rule: str
     beta: Fraction
-    cutoff: Fraction
+    cutoff: Fraction | None
     records: tuple
     submitted: int
     waves: tuple
+    dependence: str = "independent"
+    effective_beta: Fraction | None = None
 
     @property
     def listed(self):
         if self.status != "COMPLETE":
             raise RuntimeError("No completed list")
         return tuple(r.row for r in self.records if r.status == "VERIFIED")
+
+
+def fraction_text(value):
+    """Serialize exact levels even when a harmonic denominator has thousands of digits."""
+    try:
+        return str(value)
+    except ValueError:
+        from decimal import Decimal
+
+        numerator = format(Decimal(value.numerator), "f")
+        if value.denominator == 1:
+            return numerator
+        return numerator + "/" + format(Decimal(value.denominator), "f")
 
 
 def identifier(s):
@@ -121,12 +154,48 @@ def cutoff(rule, m, verified, beta):
     return beta
 
 
+def _discrete_cutoff(design, grids, frozen, rule, level, prior=None):
+    """Invert the gate on attainable raw scores, including equality at a stop."""
+    raw, cdf = grids[design]
+    if rule == "cal-hochberg" or len(grids) == 1:
+        return raw[bisect_right(cdf, level / (sum(frozen.values()) + 1)) - 1]
+    calibrated = rule == "cal-pooled"
+
+    def stops(i):
+        z = cdf[i] if calibrated else raw[i]
+        charge = cdf[i]
+        for other, count in frozen.items():
+            charge += count * calibration.lookup(grids[other], z, calibrated)
+            if charge > level:
+                return False
+        return True
+
+    # Adding verified rows can only tighten a gate. Usually the old
+    # cutoff still works, or it moves down by just one support point.
+    top = (
+        bisect_right(cdf, level) - 1 if prior is None else bisect_right(raw, prior) - 1
+    )
+    if not top or stops(top):
+        return raw[top]
+    if top == 1 or stops(top - 1):
+        return raw[top - 1]
+    lo, hi = 0, top - 1
+    while hi - lo > 1:
+        mid = (lo + hi) // 2
+        if stops(mid):
+            lo = mid
+        else:
+            hi = mid
+    return raw[lo]
+
+
 class _State:
     def __init__(self, row, spec):
         self.row = row
         self.order = spec.slots
         self.n = len(self.order)
         self.h = spec.failures
+        self.design = self.n, self.h
         self.bits = []
         self.x = 0
         self.p = Fraction(0 if self.h > self.n else 1)
@@ -160,7 +229,7 @@ class _State:
                 lo = mid + 1
         return lo
 
-    def record(self, q):
+    def record(self, q, discrete):
         status = (
             "INELIGIBLE"
             if self.n < self.h
@@ -172,7 +241,10 @@ class _State:
             if self.p <= q
             else "UNRESOLVED"
         )
-        return Record(self.row, self.h, self.order, tuple(self.bits), status, self.p)
+        local = q if discrete and self.x < self.h <= self.n else None
+        return Record(
+            self.row, self.h, self.order, tuple(self.bits), status, self.p, local
+        )
 
 
 def _run(
@@ -182,12 +254,13 @@ def _run(
     *,
     rule="hochberg",
     beta=Fraction(1, 100),
+    dependence="independent",
     budget=None,
     width=None,
 ):
     if not isinstance(rows, Mapping) or not callable(submit):
         raise ValueError("Supply a mapping and a batch callback")
-    if rule not in ("hochberg", "closed", "fixed", "exact"):
+    if rule not in PREFIX_RULES:
         raise ValueError("Unknown rule")
     if type(beta) is not Fraction or not 0 < beta < 1:
         raise ValueError("Use a Fraction strictly between zero and one")
@@ -213,7 +286,20 @@ def _run(
         if mode == "RANDOMIZED":
             rng.shuffle(ids)
         states.append(_State(name, Row(tuple(ids), spec.failures)))
-    m = sum(s.n >= s.h for s in states)
+    designs = tuple(s.design for s in states if s.n >= s.h)
+    m = len(designs)
+    level = calibration.effective_level(designs, beta, rule, dependence)
+    discrete = rule in DISCRETE
+    grids = {d: calibration.boundary(d) for d in set(designs)} if discrete else {}
+    local = {}
+    previous = -1
+    q = None
+
+    zero = Fraction(0)
+
+    def gate(state):
+        return local.get(state.design, zero) if discrete else q
+
     maximum = sum(s.n for s in states)
     waves = []
     bill = 0
@@ -226,14 +312,25 @@ def _run(
             rule,
             beta,
             q,
-            tuple(s.record(q) for s in states),
+            tuple(s.record(gate(s), discrete) for s in states),
             bill,
             tuple(waves),
+            dependence,
+            level,
         )
 
     while True:
-        q = cutoff(rule, m, [s.p for s in states if s.x == s.h], beta)
-        if not any(s.needs(q) for s in states):
+        verified = [s for s in states if s.x == s.h]
+        if not discrete:
+            q = cutoff(rule, m, [s.p for s in verified], level)
+        elif len(verified) != previous:
+            frozen = Counter(s.design for s in verified)
+            local = {
+                d: _discrete_cutoff(d, grids, frozen, rule, level, local.get(d))
+                for d in grids
+            }
+            previous = len(verified)
+        if not any(s.needs(gate(s)) for s in states):
             return finish("")
         if budget is not None and bill == budget:
             return finish("budget exhausted")
@@ -244,7 +341,7 @@ def _run(
             remaining = cap - len(batch)
             if not remaining:
                 break
-            count = s.due(q, remaining)
+            count = s.due(gate(s), remaining)
             offset = len(s.bits)
             batch.extend((s.row, i) for i in s.order[offset : offset + count])
             owners.extend([s] * count)

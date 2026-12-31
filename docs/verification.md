@@ -1,16 +1,17 @@
-# Checks for 2.0.0rc2
+# Checks for 2.0.0rc3
 
-The Python core runs without network access or mandatory third-party packages. Testing used Linux, Python 3.10 and 3.12. The local browser checks used Chromium. Windows and macOS launchers are provided but have not been executed on those systems. The test bank is synthetic. No real candidate prompts, credentials or client evaluation data are included.
+The Python core runs without network access or mandatory third-party packages. Testing used Linux, Python 3.10 and 3.12. The local browser checks used Chromium. Windows and macOS launchers are provided but have not been executed on those systems. The demo uses a synthetic bank. An optional check constructs trial orders from published study counts. No real candidate prompts, credentials or client evaluation data are included.
 
 | Component | Check | Limit |
 |---|---|---|
-| Core, runtime and CLI | 160 passed in the base environment, with 11 optional tests exercised in separate environments | Finite checks, without a new proof of statistical validity |
+| Core, runtime and CLI | 200 passed in the base environment, with 11 optional tests exercised in separate environments | Finite checks, without a new proof of statistical validity |
+| [Paper v12.1](paper-checks.md) | 39,696 batch replays against the serial reference with list, prefix, effective level and request checks | Generated orders from archived totals differ from the original response sequences. |
 | Finite prefix engine | 2,368 labelled banks per rule for exact, fixed, Hochberg and closed Simes, including width and replay checks | Small banks only |
 | LangChain 1.9.8 core and LlamaIndex 0.14.26 core | 16 adapter tests with synchronous local models and callables | No production agent, async or streaming path |
 | LangSmith 0.18.4, Braintrust 0.59.0 and Inspect AI 0.3.299 | 26 tests including native SDK values and local logs | Remote reads and aggregate publishing exercised using doubles. No hosted account contacted. |
 | Model adapters and Promptfoo 0.128.0 | 76 tests with local fixtures and a real Promptfoo Echo evaluation | No cloud completion, live GPU server or paid judge |
 | AgentAssay 0.2.3 and Reliagate 0.2.0 | Native integration tests and 105 synthetic scenario and order combinations | [Different gates and boundaries](comparison.md) |
-| Pinbench 0.1.0 and OptStop 0.5.0 | Native checks on 240 paired trials | See [scope and sampling warnings](rivals.md) |
+| Pinbench 0.1.0 and OptStop 0.5.0 | Earlier rc2 checks on 240 paired trials | See [scope and sampling warnings](rivals.md) |
 | Price-aware schedules | Small exact price oracles and direct shuffled-order replays | A fitted forecast can lose to a simple baseline. |
 
 The groups overlap. Do not add the test counts. The local CI check executes the generated installation and gate commands. No hosted workflow was triggered.

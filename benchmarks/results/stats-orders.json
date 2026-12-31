@@ -964,7 +964,7 @@
   },
   "versions": {
     "agentassay": "0.2.3",
-    "fewerevals": "2.0.0rc2",
+    "fewerevals": "2.0.0rc3",
     "reliagate": "0.2.0"
   }
 }

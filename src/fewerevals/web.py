@@ -102,6 +102,7 @@ def evaluate_upload(payload):
         )
     if rule not in EXACT:
         args["beta"] = payload["beta"]
+    args["dependence"] = payload.get("dependence", "independent")
     result = run(rows, rule=rule, **args)
     if payload.get("sensitivity"):
         if len(rows) > 15000:
@@ -109,7 +110,11 @@ def evaluate_upload(payload):
         result["sensitivity"] = sensitivity(rows, rule=rule, repeats=20, **args)
     if payload.get("compare"):
         try:
-            result["comparison"] = benchmark(rows, **{**args, "beta": payload["beta"]})
+            result["comparison"] = benchmark(
+                rows,
+                paper=payload.get("paper", False),
+                **{**args, "beta": payload["beta"]},
+            )
         except ValueError as exc:
             result["comparison_warning"] = str(exc)
     return result

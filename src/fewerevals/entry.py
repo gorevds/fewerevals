@@ -26,6 +26,8 @@ class Decision:
     requested: int
     accepted: int
     batches: tuple
+    dependence: str = "independent"
+    effective_beta: Fraction | None = None
 
 
 def _load(path, fields, enrollment):
@@ -57,10 +59,19 @@ def _load(path, fields, enrollment):
 
 
 def run(
-    history, enrollment, submit, *, mode, rule="exact", beta=None, width=32, budget=None
+    history,
+    enrollment,
+    submit,
+    *,
+    mode,
+    rule="exact",
+    beta=None,
+    width=32,
+    budget=None,
+    dependence="independent",
 ):
     """Submit batches of original CSV keys. No final list is exposed after deferral."""
-    if mode not in _KEYS or rule not in ("exact", "fixed", "hochberg", "closed"):
+    if mode not in _KEYS or rule not in fewerevals.PREFIX_RULES:
         raise ValueError("Unknown mode or rule")
     if rule == "exact":
         if beta is not None:
@@ -114,6 +125,7 @@ def run(
         beta=beta if beta is not None else Fraction(1, 100),
         width=width,
         budget=budget,
+        dependence=dependence,
     )
     report = fewerevals.audit(rows, send, **options)
     status, reason, listed = "UNRESOLVED", report.reason, None
@@ -137,6 +149,8 @@ def run(
                 report.submitted,
                 len(accepted),
                 tuple(map(external, report.waves)),
+                dependence,
+                report.effective_beta if beta is not None else None,
             )
     witnesses = tuple(names[r.row] + (z,) for r in report.records for z in r.witness)
     paused = tuple(names[r.row] for r in report.records if r.status == "PAUSED")
@@ -151,4 +165,6 @@ def run(
         report.submitted,
         len(accepted),
         tuple(map(external, report.waves)),
+        dependence,
+        report.effective_beta if beta is not None else None,
     )

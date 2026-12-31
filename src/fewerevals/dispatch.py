@@ -94,6 +94,7 @@ def freeze(args):
         percent=args.percent,
         width=args.width,
         rule=args.rule,
+        dependence=getattr(args, "dependence", "independent"),
         beta=str(beta),
         units=units,
     )
@@ -107,7 +108,7 @@ def summarize(plan, digest, report, names):
             eligible=len(r.order),
             needed=r.failures_needed,
             grades=len(r.observed),
-            p=str(r.p),
+            p=fewerevals.fraction_text(r.p),
             witness=list(r.witness),
         )
         for r in report.records
@@ -117,6 +118,18 @@ def summarize(plan, digest, report, names):
     }
     if result["rule"] == "exact":
         result["beta"] = None
+    if "dependence" in plan and result["beta"] is not None:
+        result.update(
+            dependence=report.dependence,
+            effective_beta=fewerevals.fraction_text(report.effective_beta),
+        )
+        if report.cutoff is not None:
+            result["raw_cutoff"] = fewerevals.fraction_text(report.cutoff)
+        else:
+            for unit, rec in zip(units, report.records):
+                unit["raw_cutoff"] = (
+                    None if rec.cutoff is None else fewerevals.fraction_text(rec.cutoff)
+                )
     return dict(
         result,
         status="COMPLETE",
@@ -186,7 +199,12 @@ def render(plan, answers):
         count += 1
         return response
 
-    options = dict(rule=plan["rule"], width=plan["width"], beta=Fraction(plan["beta"]))
+    options = dict(
+        rule=plan["rule"],
+        width=plan["width"],
+        beta=Fraction(plan["beta"]),
+        dependence=plan.get("dependence", "independent"),
+    )
     report = fewerevals.replay(rows, submit, **options)
     require(count == len(answers), "Answers must match exactly the outstanding request")
     if pending:
@@ -266,10 +284,11 @@ def main(argv=None):
     init.add_argument("old", type=Path)
     init.add_argument("folder", type=Path)
     init.add_argument("--percent", type=int, required=True)
-    init.add_argument(
-        "--rule", choices=("exact", "fixed", "hochberg", "closed"), default="exact"
-    )
+    init.add_argument("--rule", choices=fewerevals.PREFIX_RULES, default="exact")
     init.add_argument("--beta", default="1/100")
+    init.add_argument(
+        "--dependence", choices=fewerevals.DEPENDENCE, default="independent"
+    )
     init.add_argument("--width", type=int, default=32)
     advance = sub.add_parser("advance")
     advance.add_argument("folder", type=Path)

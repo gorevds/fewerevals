@@ -3,8 +3,9 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Replay a synthetic model update across 42 tasks. Compare exact and statistical evaluation rules, inspect failures and see how pricing changes the bill.">
-  <title>FewerEvals | Interactive regression demo</title>
+  <meta name="description" content="Compare ten ways to check a model update on 42 synthetic tasks. Inspect missed regressions, grades and estimated costs."
+        data-ru="Сравните десять способов проверки новой модели на 42 синтетических задачах. Посмотрите, какие ухудшения удалось найти, сколько потребовалось оценок и во сколько обошлась бы проверка.">
+  <title data-ru="FewerEvals | Демо проверки регрессий">FewerEvals | Interactive regression demo</title>
   <link rel="stylesheet" href="demo.css">
   <script defer src="data.js"></script>
   <script defer src="demo.js"></script>
@@ -15,39 +16,40 @@
       <rect width="32" height="32" rx="8" fill="#115c48"/>
       <path d="M7 9h18M7 16h13M7 23h7" stroke="#adf3cb" stroke-width="4"/>
     </svg>FewerEvals</div>
-    <button id="export"><svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M10 2v10m-4-4 4 4 4-4M3 13v4h14v-4"/></svg>Save JSON</button>
+    <div class="actions">
+      <div class="language" role="group" aria-label="Language" data-ru="Язык">
+        <button id="lang-ru" lang="ru" aria-label="Русский" aria-pressed="false">RU</button>
+        <button id="lang-en" lang="en" aria-label="English" aria-pressed="true">EN</button>
+      </div>
+      <button id="export" aria-label="Save JSON" data-ru="Скачать JSON"><svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M10 2v10m-4-4 4 4 4-4M3 13v4h14v-4"/></svg><span><span class="export-label" data-ru="Скачать">Save</span> JSON</span></button>
+      <span id="exportStatus" role="status"></span>
+    </div>
   </div></header>
   <main class="wrap">
     <div class="intro">
-      <div class="eyebrow">Interactive demo <span> / </span> Synthetic data</div>
-      <h1>How many evals can you skip?</h1>
-      <p>Check a model update on 42 tasks with 50 trials each. Change the rule to see which regressions it catches and what the check would cost.</p>
+      <div class="eyebrow"><span data-ru="Демо">Interactive demo</span><span class="slash"> / </span><span data-ru="Синтетические данные">Synthetic data</span></div>
+      <h1 data-ru="Сколько оценок можно сэкономить?">How many evals can you skip?</h1>
+      <p data-ru="Сравните две версии модели на 42 задачах по 50 попыток в каждой. Выберите метод и посмотрите, какие ухудшения он найдёт и сколько будет стоить проверка.">Check a model update on 42 tasks with 50 trials each. Change the rule to see which regressions it catches and what the check would cost.</p>
     </div>
-    <noscript>Enable JavaScript to explore the saved replay. No model or API access is required.</noscript>
-    <section class="controls box" aria-label="Replay settings">
-      <label id="choose">Evaluation rule
+    <noscript>Enable JavaScript to explore the demo. <span lang="ru">Для работы демо включите JavaScript.</span></noscript>
+    <section class="controls box" aria-label="Replay settings" data-ru="Настройки проверки">
+      <label id="choose"><span data-ru="Метод проверки">Evaluation rule</span>
         <select id="rule">
-          <optgroup label="Exact decisions">
-            <option value="adaptive" selected>Adaptive · Exact</option>
-            <option value="static">Static · Exact</option>
-            <option value="minimax">Minimax · Exact</option>
-            <option value="full">Full check · Exact</option>
-          </optgroup>
-          <optgroup label="Statistical exclusions">
-            <option value="one-look">One look · Statistical</option>
-          </optgroup>
+          <optgroup id="exact" label="Exact decisions" data-ru="Точные методы"></optgroup>
+          <optgroup id="one" label="Statistical · up to 5 batches" data-ru="Статистические · до 5 пакетов"></optgroup>
+          <optgroup id="uncapped" label="Statistical · no batch limit" data-ru="Статистические · без лимита пакетов"></optgroup>
         </select>
       </label>
-      <label>Flag a drop of
+      <label><span data-ru="Потеря верных ответов">Flag a drop of</span>
         <select id="drop">
-          <option value="1">1+ win</option>
-          <option value="5">5+ wins</option>
-          <option value="10">10+ wins</option>
-          <option value="15" selected>15+ wins</option>
-          <option value="20">20+ wins</option>
+          <option value="1" data-ru="от 1 из 50">1+ win</option>
+          <option value="5" data-ru="от 5 из 50">5+ wins</option>
+          <option value="10" data-ru="от 10 из 50">10+ wins</option>
+          <option value="15" selected data-ru="от 15 из 50">15+ wins</option>
+          <option value="20" data-ru="от 20 из 50">20+ wins</option>
         </select>
       </label>
-      <label>First batch discount
+      <label><span data-ru="Скидка на первый пакет">First batch discount</span>
         <select id="discount">
           <option value="0">0%</option>
           <option value="25">25%</option>
@@ -55,31 +57,31 @@
           <option value="75">75%</option>
         </select>
       </label>
-      <button id="reset"><svg width="16" height="16" viewBox="0 0 20 20" stroke="currentColor" stroke-width="1.8" fill="none" aria-hidden="true"><path d="M3 3v6h6M3 9a7 7 0 1 1 1.5 6"/></svg>Reset</button>
-      <p id="method"></p>
+      <button id="reset"><svg width="16" height="16" viewBox="0 0 20 20" stroke="currentColor" stroke-width="1.8" fill="none" aria-hidden="true"><path d="M3 3v6h6M3 9a7 7 0 1 1 1.5 6"/></svg><span data-ru="Сбросить">Reset</span></button>
+      <p id="method" aria-live="polite"><strong id="terms"></strong> <span id="description"></span></p>
     </section>
     <div class="results">
       <section id="outcome" class="box" aria-live="polite">
-        <div class="row"><h2>Candidate check</h2><strong id="verdict"></strong></div>
+        <div class="row"><h2 data-ru="Проверка модели">Candidate check</h2><strong id="verdict"></strong></div>
         <div class="numbers">
-          <div><strong id="found"></strong>Flagged</div>
-          <div><strong id="misses"></strong>Missed</div>
-          <div><strong id="batches"></strong>Batches</div>
+          <div><strong id="found"></strong><span data-ru="Найдено">Flagged</span></div>
+          <div><strong id="misses"></strong><span data-ru="Пропущено">Missed</span></div>
+          <div><strong id="batches"></strong><span data-ru="Пакетов">Batches</span></div>
         </div>
         <div class="measure">
-          <div class="row">Grades read<b id="gradeDelta"></b></div>
-          <progress id="grades" aria-label="Grades read relative to full check"></progress>
+          <div class="row"><span data-ru="Число оценок">Grades read</span><b id="gradeDelta"></b></div>
+          <progress id="grades" aria-label="Grades read relative to full check" data-ru="Количество оценок относительно полной проверки"></progress>
           <p id="gradeTotal"></p>
         </div>
         <div class="measure">
-          <div class="row">Modeled bill<b id="billDelta"></b></div>
-          <progress id="bill" aria-label="Modeled cost scaled to larger bill"></progress>
+          <div class="row"><span data-ru="Стоимость">Modeled bill</span><b id="billDelta"></b></div>
+          <progress id="bill" aria-label="Modeled cost scaled to larger bill" data-ru="Расчётная стоимость в масштабе большего счёта"></progress>
           <p id="billTotal"></p>
         </div>
       </section>
       <section class="box explorer">
-        <div class="row"><h2>Task explorer</h2><span class="hint">Select a task</span></div>
-        <div id="grid" role="group" aria-label="Task results"></div>
+        <div class="row"><h2 data-ru="Результаты по задачам">Task explorer</h2><span class="hint" data-ru="Выберите задачу">Select a task</span></div>
+        <div id="grid" role="group" aria-label="Task results" data-ru="Результаты проверки задач"></div>
         <div id="legend"></div>
         <div class="detail" aria-live="polite">
           <div class="row"><h3 id="task"></h3><span id="status"></span></div>
@@ -89,24 +91,29 @@
       </section>
     </div>
     <section class="box comparison">
-      <div class="row"><h2>Compare rules</h2><span class="hint">Same trials and prices</span></div>
+      <div class="row"><h2 data-ru="Сравнение методов">Compare rules</h2><span class="hint" data-ru="Одинаковые попытки и цены">Same trials and prices</span></div>
       <div class="scroll">
-        <table aria-label="Select a rule to inspect its results">
-          <thead><tr><th>Rule</th><th>Grades</th><th>Bill (units)</th><th>Batches</th><th>Flagged</th><th>Missed</th></tr></thead>
+        <table aria-label="Select a rule to inspect its results" data-ru="Выберите метод, чтобы увидеть его результаты">
+          <thead><tr>
+            <th data-ru="Метод">Rule</th><th data-ru="Оценок">Grades</th><th data-ru="Цена, ед.">Bill (units)</th>
+            <th data-ru="Пакетов">Batches</th><th data-ru="Найдено">Flagged</th><th data-ru="Пропущено">Missed</th>
+          </tr></thead>
           <tbody id="comparison"></tbody>
         </table>
       </div>
       <p id="batch"></p>
-      <p>One grade costs one unit before discounts. Only the first batch gets a discount. A full check orders every grade at once, so it can cost less even when it reads more grades.</p>
+      <p data-ru="Одна оценка стоит одну условную единицу. Скидка действует только на первый пакет. Полная проверка помещается в один пакет и иногда обходится дешевле, даже если требует больше оценок.">One grade costs one unit before discounts. Only the first batch gets a discount. A full check orders every grade at once, so it can cost less even when it reads more grades.</p>
     </section>
     <details class="box">
-      <summary>How to read this replay</summary>
-      <p>Each task starts with 50 wins. A regression means the candidate loses at least the selected number of wins on that task. One verified regression fails the check. A pass means the selected rule flagged no tasks.</p>
-      <p>The full check gives the reference list. Misses count tasks on that list that the selected rule skipped. Exact rules match the reference on this fixed bank. One look can exclude tasks statistically and miss a real regression. Every flag still requires observed failures.</p>
-      <p>All settings replay saved synthetic grades in the same order within each task, using seed 7 and a limit of five batches. The one-look rule uses a 1% risk setting. A fixed replay gives no risk guarantee for a new run.</p>
-      <p>The modeled bill excludes overhead and token pricing. Replaying archived grades cannot reduce past charges. These results do not predict production savings or future accuracy.</p>
+      <summary data-ru="Как читать результаты">How to read this replay</summary>
+      <p data-ru="Исходная модель верно решала каждую задачу во всех 50 попытках. Если новая версия теряет не меньше заданного числа верных ответов, это регрессия. Даже одна подтверждённая регрессия означает, что проверка не пройдена. При успешной проверке выбранный метод не нашёл регрессий.">Each task starts with 50 wins. A regression means the candidate loses at least the selected number of wins on that task. One verified regression fails the check. A pass means the selected rule flagged no tasks.</p>
+      <p data-ru="Полная проверка даёт эталонный список регрессий. Точные методы находят все те же задачи. Статистические методы могут исключить задачу до окончательного решения. Если в эталонном списке она есть, это пропуск. Для подтверждения регрессии всегда нужны наблюдаемые ошибки.">The full check gives the reference list. Exact rules match it on this bank. Statistical rules can exclude a task early. If the task is on the reference list, that counts as a miss. Every flag requires observed failures.</p>
+      <p data-ru="Все методы видят одни и те же синтетические ответы в одинаковом порядке. Начальное значение генератора равно 7. У точных методов и метода с одной проверкой лимит в пять пакетов. Остальные методы могут использовать больше пакетов. В таблице показано, сколько потребовалось на самом деле.">All rules replay the same synthetic grades in the same order within each task, using seed 7. The exact rules and One look have a five-batch limit. The other rules can use more batches. The table shows how many each needed.</p>
+      <p data-ru="Для статистических методов задан предел риска 1% на всю проверку. Он ограничивает вероятность хотя бы одного пропуска, если для каждой задачи независимо и равновероятно выбрать один из всех порядков попыток. Один прогон не позволяет измерить этот риск или гарантировать отсутствие пропусков.">Statistical rules use a nominal 1% limit on the chance of at least one missed regression across the whole check, assuming independent uniform shuffles within tasks. A single fixed replay cannot measure that risk or guarantee zero misses.</p>
+      <p data-ru="Во всех задачах одинаковы число попыток и порог регрессии. Поэтому сумма вероятностей, сумма с калибровкой и метод Хохберга с калибровкой здесь дают одинаковые результаты. На разнородных задачах результаты могут различаться.">Every task here has the same trial count and loss threshold. That makes Pooled, Calibrated pooled and Calibrated Hochberg agree in this demo. They can differ when tasks have different designs.</p>
+      <p data-ru="Расчёт не учитывает цену токенов и накладные расходы. Повторный анализ не уменьшит уже оплаченный счёт. Демо не прогнозирует экономию или качество на будущих релизах.">The modeled bill excludes overhead and token pricing. Replaying archived grades cannot reduce past charges. These results do not predict production savings or future accuracy.</p>
     </details>
   </main>
-  <footer class="wrap">FewerEvals <span id="version"></span> · Runs in your browser with saved results. No model requests.</footer>
+  <footer class="wrap">FewerEvals <span id="version"></span> · <span data-ru="Демо работает в браузере на сохранённых результатах без обращений к моделям.">Runs in your browser with saved results. No model requests.</span></footer>
 </body>
 </html>
