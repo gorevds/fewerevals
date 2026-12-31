@@ -4,7 +4,7 @@ The Python core runs without network access or mandatory third-party packages. T
 
 | Component | Check | Limit |
 |---|---|---|
-| Core, runtime and CLI | 200 passed in the base environment, with 11 optional tests exercised in separate environments | Finite checks, without a new proof of statistical validity |
+| Core, runtime and CLI | 217 passed in the base environment, with 11 optional tests exercised in separate environments | Finite checks, without a new proof of statistical validity |
 | [Paper v12.1](paper-checks.md) | 39,696 batch replays against the serial reference with list, prefix, effective level and request checks | Generated orders from archived totals differ from the original response sequences. |
 | Finite prefix engine | 2,368 labelled banks per rule for exact, fixed, Hochberg and closed Simes, including width and replay checks | Small banks only |
 | LangChain 1.9.8 core and LlamaIndex 0.14.26 core | 16 adapter tests with synchronous local models and callables | No production agent, async or streaming path |

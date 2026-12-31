@@ -109,7 +109,9 @@ def _post(endpoint, suffix, headers, body, timeout):
 def _count(usage, key, *extras):
     if usage is None or usage.get(key) is None:
         return None
-    values = [usage[key]] + [usage.get(name, 0) for name in extras]
+    # Providers may send null for an optional counter, such as unused caching.
+    extra = [usage.get(name) for name in extras]
+    values = [usage[key]] + [n for n in extra if n is not None]
     if any(type(n) is not int or n < 0 for n in values):
         raise ValueError()
     return sum(values)

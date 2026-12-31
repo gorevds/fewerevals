@@ -1,16 +1,26 @@
 """FewerEvals command line. Local runs never submit network requests."""
 
 import argparse
+from fractions import Fraction
 from importlib import import_module
 from importlib.util import find_spec
 from importlib.resources import files
+from inspect import signature
 from pathlib import Path
 import json
 import shutil
 import sys
 from . import __version__, load, pair, demo, run
 from .core import DEPENDENCE
-from .runtime import RULES, EXACT, RANK, SEQUENTIAL, save, _digest
+from .runtime import (
+    RULES,
+    EXACT,
+    RANK,
+    SEQUENTIAL,
+    CheckpointError,
+    save,
+    _digest,
+)
 from .data import FORMATS, strict_json
 from .evaluate import model_callback, analyze, benchmark, sensitivity
 
@@ -220,7 +230,9 @@ def readconfig(path):
     if not isinstance(obj, dict):
         raise ValueError("Require one configuration object")
     for key in ("file", "new", "checkpoint", "promptfoo"):
-        if key in obj:
+        if obj.get(key) is not None:
+            if not isinstance(obj[key], str):
+                raise ValueError(f"Configure {key} as a path")
             obj[key] = Path(path).parent / obj[key]
     return obj
 
@@ -297,6 +309,9 @@ def execute(settings, *, live=False):
         cfg["version"] = _digest([provider_id, cfg.get("version")])
     elif judge:
         raise ValueError("A judge requires a candidate model")
+    unused = cfg.keys() - (signature(run).parameters.keys() - {"cases", "candidate"})
+    if unused:
+        raise ValueError("Unknown or unused settings: " + ", ".join(sorted(unused)))
     return run(rows, fn, **cfg)
 
 
@@ -442,7 +457,11 @@ def command(a):
                 raise ValueError(
                     "Use -k, --seed and --beta for fixed-sample comparison"
                 )
-            report = analyze(rows, k=a.k, seed=a.seed or 0, alpha=float(a.beta or 0.05))
+            try:
+                alpha = float(Fraction(a.beta or "0.05"))
+            except (ValueError, ZeroDivisionError) as exc:
+                raise ValueError("Require 0 < beta < 1") from exc
+            report = analyze(rows, k=a.k, seed=a.seed or 0, alpha=alpha)
         else:
             if not a.file:
                 options = {"drop": 15, "first_rate": 0.5, "orders": 5, **options}
@@ -471,7 +490,14 @@ def main(argv=None):
         msg = (
             str(e)
             if isinstance(
-                e, (ValueError, FileNotFoundError, FileExistsError, ImportError)
+                e,
+                (
+                    ValueError,
+                    FileNotFoundError,
+                    FileExistsError,
+                    ImportError,
+                    CheckpointError,
+                ),
             )
             else type(e).__name__
         )

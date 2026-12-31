@@ -32,4 +32,4 @@ fewerevals-csv advance private-run answer.csv
 fewerevals-csv verify private-run
 ```
 
-Repeat advance for each newly issued wave. Verification replays the saved responses. The queue is file-based and leaves actual provider dispatch to the operator. Keep these files private and avoid treating untrusted identifiers as spreadsheet formulas.
+Repeat advance for each newly issued wave. An interruption while files are being written leaves an incomplete folder, and later commands stop. After an interrupted `init`, remove the new folder and start again. After an interrupted `advance`, copy the folder, remove only the files that this advance added and repeat it with the same answer. For the first answer these are `answer-0001.csv`, `seal-0001.sha256` and `request-0002.csv` or `report.json`. Verification replays the saved responses. The queue is file-based and leaves actual provider dispatch to the operator. Keep these files private and avoid treating untrusted identifiers as spreadsheet formulas.

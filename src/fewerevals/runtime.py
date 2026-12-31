@@ -51,6 +51,10 @@ def save(path, data):
         Path(file.name).unlink(missing_ok=True)
 
 
+class CheckpointError(RuntimeError):
+    """A checkpoint needs manual reconciliation before any further request."""
+
+
 @contextmanager
 def _lock(path):
     if path is None:
@@ -61,7 +65,7 @@ def _lock(path):
     try:
         p.mkdir()
     except FileExistsError:
-        raise RuntimeError(
+        raise CheckpointError(
             "Checkpoint is locked. Reconcile any pending requests before recovery."
         ) from None
     try:
@@ -100,12 +104,15 @@ class _Journal:
         self.started = 0
         if path and Path(path).exists():
             doc = strict_json(Path(path).read_text(encoding="utf-8"))
+            fields = {"digest", "orders", "events", "pending", "checksum"}
+            if not isinstance(doc, dict) or not fields <= doc.keys():
+                raise ValueError("Not a FewerEvals checkpoint file")
             if doc["digest"] != digest or doc["checksum"] != _digest(
                 [digest, doc["orders"], doc["events"], doc["pending"]]
             ):
                 raise ValueError("Checkpoint, settings, or enrollment changed")
             if doc["pending"]:
-                raise RuntimeError(
+                raise CheckpointError(
                     "Unconfirmed submission. Check charges and results before starting a new audit."
                 )
             if set(doc["orders"]) != set(orders) or any(
@@ -284,7 +291,7 @@ def run(
     for (name, slot), v in table.items():
         roster[name][slot] = bit(v.get("old"))
         if candidate is None:
-            bit(v.get("candidate"))
+            _observation(dict(v, score=v.get("candidate")))
     settings = dict(
         api=2,
         rule=rule,
@@ -342,13 +349,13 @@ def run(
         try:
             if rule in RANK:
                 seen = {}
-                notice = []
+                failure = []
 
                 def submit(batch):
                     try:
                         ans = log.ask(batch)
-                    except Deferred as e:
-                        notice.append(str(e))
+                    except Exception as e:
+                        failure.append(e)
                         raise
                     seen.update(ans)
                     return ans
@@ -362,7 +369,8 @@ def run(
                         raw.effective_beta
                     )
                 if raw.status != "COMPLETE":
-                    raise Deferred(notice[0] if notice else raw.reason)
+                    # The core reports any callback error as a deferral. Restore ours.
+                    raise failure[0] if failure else Deferred(raw.reason)
                 certificate.verify(raw, specs, mode="REPLAY", grades=seen, **options)
                 if rule != "exact":
                     if raw.cutoff is not None:

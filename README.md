@@ -14,7 +14,7 @@ The [v12.1 prefix rules](docs/statistics.md#finite-bank-audits) include `pooled`
 python3 start.py demo --paper --html comparison.html
 ```
 
-The [offline checker](docs/paper-checks.md) compares the product against the paper's serial code. The earlier product snapshot cited in the paper remains available at [v2.0.0rc2](https://github.com/gorevds/fewerevals/tree/v2.0.0rc2).
+The [offline checker](docs/paper-checks.md) compares the product against the paper's serial code. An earlier product snapshot remains available at [v2.0.0rc2](https://github.com/gorevds/fewerevals/tree/v2.0.0rc2).
 
 ## First run
 
@@ -38,7 +38,7 @@ To add the check to another repository after building the wheel, run `python3 /p
 
 ## Existing evaluations
 
-Combined CSV, JSON arrays and JSON Lines use `task,id,old,candidate`. Use unique, stable string IDs per task and integer grades 0 or 1. Optional columns include `input`, `expected`, `cost`, `latency_ms`, `input_tokens` and `output_tokens`. Two exports can instead each contain a `score`. Matching uses task and ID, verifies available inputs and references and refuses missing or duplicate matches. Check the original roster and grader version separately. Two incomplete exports may share an omission.
+Combined CSV, JSON arrays and JSON Lines use `task,id,old,candidate`. Use unique, stable string IDs per task and integer grades 0 or 1. Optional columns include `input`, `expected`, `cost`, `latency_ms`, `input_tokens` and `output_tokens`. Leave an unknown measurement blank in CSV. Two exports can instead each contain a `score`. Matching uses task and ID, verifies available inputs and references and refuses missing or duplicate matches. Check the original roster and grader version separately. Two incomplete exports may share an omission.
 
 | Question | Rule | Output |
 |---|---|---|
