@@ -12,9 +12,11 @@ def _count(n, noun):
 
 
 def summarize(report):
-    """One or two lines on the decision, its cost and its main limit."""
+    """A few lines on the decision, its cost and its main limit."""
     decision = report.get("decision", "INCONCLUSIVE")
     lines = []
+    if "improvements" in report and "delta" in report:
+        return _paired(report)
     if decision == "INCONCLUSIVE":
         lines.append(
             f"{decision}. {report.get('reason') or 'The evidence is insufficient'}."
@@ -38,6 +40,30 @@ def summarize(report):
     if decision == "PASS" and report.get("allowance") is not None:
         lines.append(
             f"The rule may omit a loss. Its nominal risk limit is {report['allowance']}."
+        )
+    return "\n".join(lines)
+
+
+def _paired(report):
+    """Describe a fixed-sample comparison. Its decision tests single tasks."""
+    worse, better = report["regressions"], report["improvements"]
+    total = len(report["tasks"])
+    lines = [
+        f"{report['decision']}. "
+        + (
+            f"Confirmed loss on {_count(len(worse), 'task')}: {_names(worse)}."
+            if worse
+            else "No task has a confirmed loss."
+        )
+        + f" Confirmed gains: {len(better):,} of {total:,}.",
+        f"Mean accuracy was {report['old']['accuracy']:.1%} and is now "
+        f"{report['new']['accuracy']:.1%}. The decision tests each task, not this mean.",
+    ]
+    if report.get("bootstrap"):
+        low, high = report["bootstrap"]["interval"]
+        lines.append(
+            f"Approximate bootstrap interval for the change: "
+            f"{100 * low:+.1f} to {100 * high:+.1f} points."
         )
     return "\n".join(lines)
 

@@ -24,9 +24,9 @@ button:disabled{opacity:.55;cursor:progress}button#configured{width:100%;margin-
 .stats>div{border-left:3px solid #dfebe8;padding:1px 12px}.num{font-size:clamp(20px,2.4vw,30px);letter-spacing:-1px;font-weight:650;font-variant-numeric:tabular-nums}
 .state{font-weight:700;font-size:13px;padding:5px 10px;border-radius:6px;color:#116150;background:#e2f5ef}
 .bad{background:#fff0eb;color:#ad4229}.wait{background:#fff3ce;color:#8b5a00}
-.scroll{overflow:auto;margin-top:10px}.long .scroll{max-height:430px}.long th{position:sticky;top:0;background:white}@media print{.long .scroll{max-height:none}}table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:14px;white-space:nowrap}
+.scroll{overflow:auto;margin-top:10px}.long .scroll{max-height:430px}@media print{.long .scroll{max-height:none}}table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:14px;white-space:nowrap}
 th,td{text-align:right;border-bottom:1px solid #e8edef;padding:9px 10px}
-th:first-child,td:first-child{text-align:left;padding-left:0}th{font-size:12px;color:#54697c;position:sticky;top:0;background:white;z-index:1}
+th:first-child,td:first-child{text-align:left;padding-left:0}td:first-child{white-space:normal;overflow-wrap:anywhere;min-width:110px}th{font-size:12px;color:#54697c;position:sticky;top:0;background:white;z-index:1}
 .bar{min-width:75px;display:block;background:#edf2f4;border-radius:5px;overflow:hidden}.bar b{display:block;height:8px;background:#168374}.bar b.risk{background:#537bc1}
 .note{font-size:13px;color:#526777;margin-top:14px;overflow-wrap:anywhere}#notice{color:#a5361e;max-width:800px}
 [hidden]{display:none!important}.compact{font-size:13px;padding:7px 12px}#layout.solo{display:block}
@@ -101,7 +101,22 @@ function render(r){
   let items=Object.entries(r.tasks).sort((a,b)=>Number((r.regressions||r.verified_so_far)?.includes(b[0]))-Number((r.regressions||r.verified_so_far)?.includes(a[0])));
   grid(c,['Task','Status','Old wins','Read','New wins','Failures','Threshold'],items.filter(([t,x])=>!flags||(r.regressions||r.verified_so_far)?.includes(t)).map(([t,x])=>[t,x.status,x.old+' / '+x.n,x.observed,x.successes,x.failures,x.threshold??'n/a']))}
   b.onclick=()=>{flags=!flags;b.textContent=flags?'Show all':'Only flagged';fill()};fill();
- } else if(!r.comparison){card('Paired comparison · '+r.decision).append(el('pre',JSON.stringify(r,null,2)))}
+ } else if(r.test&&r.old&&r.new)paired(r);
+ else if(!r.comparison){card(r.decision||'Report').append(el('pre',JSON.stringify(r,null,2)))}
+ function paired(r){
+  const pct=x=>(100*x).toFixed(1)+'%',pts=x=>(x>0?'+':'')+(100*x).toFixed(1),p=x=>x<.0001?'<0.0001':fmt(x);
+  const names=Object.keys(r.tasks),a=card('Paired comparison'),stats=el('div','','stats');
+  a.firstChild.append(el('span',r.decision,'state '+(r.decision==='FAIL'?'bad':r.decision==='PASS'?'':'wait')));a.append(stats);
+  for(const [key,val] of [['Old accuracy',pct(r.old.accuracy)],['New accuracy',pct(r.new.accuracy)],['Change, points',pts(r.delta)]]){
+   const block=el('div');block.append(el('small',key),el('div',val,'num'));stats.append(block)}
+  let note='Accuracy is a mean over tasks with equal weights. The decision tests each task, not this mean. Confirmed losses: '+r.regressions.length+'. Confirmed gains: '+r.improvements.length+' of '+names.length+'. Holm adjusts '+r.hypotheses+' exact tests at level '+(r.alpha_exact&&r.alpha_exact.length<20?r.alpha_exact:r.alpha)+'. INCONCLUSIVE does not mean equal quality.';
+  if(r.bootstrap)note+=' Approximate bootstrap interval for the change: '+r.bootstrap.interval.map(pts).join(' to ')+' points from '+fmt(r.bootstrap.draws)+' draws of whole tasks.';
+  if(r.k>1)note+=' Estimated pass@'+r.k+': '+pct(r.old.pass_at_k)+' before, '+pct(r.new.pass_at_k)+' now.';
+  a.append(el('p',note,'note'));
+  const c=card('Task evidence · '+fmt(names.length)+(names.length===1?' task':' tasks'));c.classList.add('long');
+  const order=Object.entries(r.tasks).sort((x,y)=>x[1].p_regression-y[1].p_regression);
+  grid(c,['Task','Pairs','Lost','Gained','Old','New','Change','Adjusted p, loss','Adjusted p, gain'],order.map(([t,x])=>[t,x.pairs,x.losses,x.gains,pct(x.old.accuracy),pct(x.new.accuracy),pts(x.delta),p(x.holm_regression),p(x.holm_improvement)]));
+ }
 }
 $('download').onclick=()=>{const a=el('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(last,null,2)],{type:'application/json'}));a.download='fewerevals.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};
 async function asfile(id){const f=$(id).files[0];if(!f)return null;if(f.size>10500000)throw Error('Use CLI for large files');return await new Promise((ok,no)=>{const reader=new FileReader();reader.onload=()=>ok(reader.result.split(',')[1]);reader.onerror=no;reader.readAsDataURL(f)})}

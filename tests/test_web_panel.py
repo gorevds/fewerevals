@@ -197,4 +197,5 @@ def test_only_the_task_table_scrolls():
     page = files("fewerevals").joinpath("panel.html").read_text(encoding="utf-8")
     assert ".scroll{overflow:auto;margin-top:10px}" in page
     assert ".long .scroll{max-height:430px}" in page
-    assert page.count("classList.add('long')") == 1
+    # The run report and the paired comparison each have one.
+    assert page.count("classList.add('long')") == 2

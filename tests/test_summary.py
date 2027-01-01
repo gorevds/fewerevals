@@ -87,3 +87,43 @@ def test_missing_optional_package_is_named(cases, capsys, monkeypatch):
     monkeypatch.setattr("fewerevals.connectors.optstop.evaluate", absent)
     assert main(["rival", "optstop", cases]) == 2
     assert "optional package pandas" in capsys.readouterr().err
+
+
+def _compare(tmp_path, capsys, losses, *options):
+    path = tmp_path / "grades.csv"
+    path.write_text(
+        "task,id,old,candidate\n"
+        + "".join(
+            f"{t},{i},1,{int(i >= lost)}\n" for t, lost in losses for i in range(20)
+        )
+    )
+    code = main(["compare", str(path), *options])
+    shown = capsys.readouterr()
+    return code, json.loads(shown.out), shown.err
+
+
+def test_comparison_reports_both_accuracies(tmp_path, capsys):
+    code, report, text = _compare(tmp_path, capsys, [("a", 15), ("b", 1)])
+    assert code == 1 and report["bootstrap"] is None
+    assert text == (
+        "FAIL. Confirmed loss on 1 task: a. Confirmed gains: 0 of 2.\n"
+        "Mean accuracy was 100.0% and is now 60.0%. "
+        "The decision tests each task, not this mean.\n"
+    )
+    code, _, text = _compare(tmp_path, capsys, [("a", 2), ("b", 1)])
+    assert code == 2
+    assert text.startswith("INCONCLUSIVE. No task has a confirmed loss. Confirmed")
+
+
+def test_comparison_interval_uses_the_seed(tmp_path, capsys):
+    losses = [(f"t{i}", i) for i in range(8)]
+    ends = set()
+    for seed in "12":
+        _, report, text = _compare(
+            tmp_path, capsys, losses, "--bootstrap", "150", "--seed", seed
+        )
+        low, high = report["bootstrap"]["interval"]
+        assert low < report["delta"] < high
+        assert f"change: {100 * low:+.1f} to {100 * high:+.1f} points.\n" in text
+        ends.add((low, high))
+    assert len(ends) == 2

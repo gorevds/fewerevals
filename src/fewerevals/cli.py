@@ -145,6 +145,13 @@ def parse():
             p.add_argument(
                 "-k", type=int, default=1, help="Attempts for pass@k (default 1)"
             )
+            p.add_argument(
+                "--bootstrap",
+                type=int,
+                default=0,
+                metavar="DRAWS",
+                help="Add an interval for the mean change from this many draws of tasks",
+            )
     ui = commands.add_parser("ui", help="Local interactive comparison")
     ui.add_argument("--no-browser", action="store_true", help="Print the address only")
     ui.add_argument("--config", type=Path, help="Settings shown in the panel")
@@ -565,6 +572,7 @@ def command(a):
             "junit",
             "live",
             "k",
+            "bootstrap",
         )
     }
     if a.action == "run":
@@ -592,7 +600,7 @@ def command(a):
         if a.action == "compare":
             if set(options) - {"seed", "beta"}:
                 raise ValueError(
-                    "Use -k, --seed and --beta for fixed-sample comparison"
+                    "Use -k, --bootstrap, --seed and --beta for fixed-sample comparison"
                 )
             try:
                 alpha = Fraction("0.05" if a.beta is None else a.beta)
@@ -600,7 +608,9 @@ def command(a):
                     raise ValueError
             except (ValueError, ZeroDivisionError) as exc:
                 raise ValueError("Require 0 < beta < 1") from exc
-            report = analyze(rows, k=a.k, seed=a.seed or 0, alpha=alpha)
+            report = analyze(
+                rows, k=a.k, seed=a.seed or 0, alpha=alpha, bootstrap=a.bootstrap
+            )
         else:
             if not a.file:
                 options = {"drop": 15, "first_rate": 0.5, "orders": 5, **options}
