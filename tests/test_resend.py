@@ -199,3 +199,44 @@ def test_unfinished_setting_belongs_to_the_audit(tmp_path, monkeypatch):
     assert cli.execute(settings, live=True)["enrollment"] == plain["enrollment"]
     settings["model"]["max_tokens"] = 5
     assert cli.execute(settings, live=True)["enrollment"] != plain["enrollment"]
+
+
+@pytest.mark.parametrize("workers", [1, 4])
+def test_progress_of_each_order(tmp_path, workers):
+    seen = []
+    options = dict(OPTIONS, workers=workers, progress=lambda *a: seen.append(a))
+    report = run(bank(), truth, **options)
+    expected = [
+        (order, done, size)
+        for order, size in enumerate(report["waves"], 1)
+        for done in range(size + 1)
+    ]
+    assert seen == expected
+    # A continued order starts from the grades it already has.
+    seen.clear()
+    state = tmp_path / "audit.state"
+    first = report["waves"][0]
+    run(bank(), Service(first), checkpoint=state, **options)
+    kept = len(json.loads(state.read_text())["received"])
+    # Parallel grades may still arrive after the failure.
+    assert seen[-1][1] <= kept < first and (workers > 1 or seen[-1][1] == kept)
+    seen.clear()
+    run(bank(), truth, checkpoint=state, resend=True, **options)
+    assert seen[0] == (1, kept, first) and seen[-1] == expected[-1]
+    # Archived grades need no progress.
+    seen.clear()
+    run([dict(r, candidate=1) for r in bank()], drop=3, progress=seen.append)
+    assert not seen
+
+
+def test_progress_lines_are_limited(monkeypatch, capsys):
+    from fewerevals import cli
+
+    clock = iter([0, 1, 2.9, 3, 4, 7])
+    monkeypatch.setattr(cli.time, "monotonic", lambda: next(clock))
+    show = cli._progress()
+    for done in range(6):
+        show(1, done, 5)
+    out = capsys.readouterr()
+    assert out.out == ""
+    assert [line.split()[2] for line in out.err.splitlines()] == ["0", "3", "5"]

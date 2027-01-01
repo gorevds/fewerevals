@@ -12,6 +12,7 @@ import json
 import shutil
 import signal
 import sys
+import time
 from threading import current_thread, main_thread
 from . import __version__, load, pair, demo, run
 from .core import DEPENDENCE
@@ -373,7 +374,7 @@ def readconfig(path):
     return obj
 
 
-def execute(settings, *, live=False):
+def execute(settings, *, live=False, progress=None):
     """Only trusted control-plane settings enter here. Input records cannot select a provider."""
     cfg = dict(settings)
     if cfg.get("rule") in RANK + SEQUENTIAL + ("full",) and "orders" in cfg:
@@ -461,11 +462,12 @@ def execute(settings, *, live=False):
         cfg["version"] = _digest([provider_id, cfg.get("version")])
     elif judge:
         raise ValueError("A judge requires a candidate model")
-    unused = cfg.keys() - (signature(run).parameters.keys() - {"cases", "candidate"})
+    known = signature(run).parameters.keys() - {"cases", "candidate", "progress"}
+    unused = cfg.keys() - known
     if unused:
         raise ValueError("Unknown or unused settings: " + ", ".join(sorted(unused)))
     try:
-        return run(rows, fn, **cfg)
+        return run(rows, fn, progress=progress, **cfg)
     except OSError as exc:
         if cfg.get("checkpoint") is None:
             raise
@@ -475,6 +477,25 @@ def execute(settings, *, live=False):
             "Checkpoint storage failed. Check free space and permissions. "
             "Reconcile pending requests before retrying."
         ) from exc
+
+
+def _progress(pause=3):
+    """Print the state of a live run on standard error every few seconds."""
+    last = None
+
+    def show(order, received, requested):
+        nonlocal last
+        now = time.monotonic()
+        if last is not None and now - last < pause:
+            return
+        last = now
+        print(
+            f"Order {order}: {received} of {requested} grades received.",
+            file=sys.stderr,
+            flush=True,
+        )
+
+    return show
 
 
 @contextmanager
@@ -626,7 +647,7 @@ def command(a):
             outputs + [cfg.get("checkpoint")],
         )
         with _graceful_stop(a.live):
-            report = execute(cfg, live=a.live)
+            report = execute(cfg, live=a.live, progress=_progress())
     else:
         if not a.file and (a.new or a.action == "compare"):
             raise ValueError("Provide input data")

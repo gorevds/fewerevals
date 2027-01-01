@@ -119,6 +119,7 @@ class _Journal:
         self.events = []
         # Grades of an order that stopped early, and requests sent more than once.
         self.received = {}
+        self.progress = None
         self.unconfirmed = set()
         self.resent = 0
         self.current = 0
@@ -209,6 +210,9 @@ class _Journal:
         # A crash leaves every request of this call unconfirmed.
         self.write(todo)
         failed, error = [], None
+        ready = len(keys) - len(todo)
+        report = self.progress or (lambda *_: None)
+        report(len(self.events) + 1, ready, len(keys))
 
         def keep(k, grade):
             self.received[k] = dict(task=k[0], id=k[1], **grade)
@@ -220,12 +224,16 @@ class _Journal:
                 except BaseException as e:
                     failed, error = [k], e
                     break
+                ready += 1
+                report(len(self.events) + 1, ready, len(keys))
         else:
             with ThreadPoolExecutor(self.workers) as pool:
                 jobs = {k: pool.submit(self.one, k) for k in todo}
                 try:
                     for job in as_completed(jobs.values()):
                         job.result()
+                        ready += 1
+                        report(len(self.events) + 1, ready, len(keys))
                 except BaseException as e:
                     error = e
                     for job in jobs.values():
@@ -291,6 +299,7 @@ def run(
     max_calls=None,
     checkpoint=None,
     resend=False,
+    progress=None,
     version=None,
     forecast="beta",
     first_rate=1.0,
@@ -431,6 +440,8 @@ def run(
         log = _Journal(
             checkpoint, digest, perm, table, candidate, max_calls, workers, resend
         )
+        # Called in this thread as progress(order, received, requested).
+        log.progress = progress if candidate is not None else None
         specs = {
             t: core.Row(tuple(log.orders[t]), v.failures) for t, v in specs.items()
         }

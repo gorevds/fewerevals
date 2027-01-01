@@ -20,7 +20,7 @@ An adaptive forecast uses historical counts for planning only. The default Beta 
 
 ## Interruptions and recovery
 
-Set `max_calls` before any live run. This bounds case evaluations, including those accepted earlier in the same checkpoint. It cannot bound the number of backend retries, judge requests or dollars. Each wave is checked in full against the remaining allowance. If it does not fit, the run returns INCONCLUSIVE. A provider exception or invalid grade also blocks a pass. Inspect `verified_so_far` and the per-task evidence. A resource interruption with `regressions=null` has no final list.
+Set `max_calls` before any live run. This bounds case evaluations, including those accepted earlier in the same checkpoint. It cannot bound the number of backend retries, judge requests or dollars. During the run, the command line prints the order and the number of received grades every few seconds on standard error. Each wave is checked in full against the remaining allowance. If it does not fit, the run returns INCONCLUSIVE. A provider exception or invalid grade also blocks a pass. Inspect `verified_so_far` and the per-task evidence. A resource interruption with `regressions=null` has no final list.
 
 Supply `checkpoint` and a frozen `version` for a resumable live run. Successful waves are written atomically. Use one regular file on a private local filesystem. Replacing a symbolic link or a hard link could leave a stale copy that repeats requests. The runtime rejects these links. The ledger contains identifiers, order, binary grades, measurements and an enrollment fingerprint. Protect it like evaluation data. It omits prompts, answers and API keys. Treat checksums as corruption checks only. The same file with a raised case cap reuses accepted grades.
 
