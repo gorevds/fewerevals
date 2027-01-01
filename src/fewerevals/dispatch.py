@@ -48,6 +48,10 @@ def read_csv(path, mode, old=False):
         reader = csv.reader(stream, strict=True)
         require(next(reader, None) == fields, "Expected header " + ",".join(fields))
         for row in reader:
+            if not row:
+                # Python's csv module on Windows leaves blank lines in a file
+                # opened without newline="". Missing records are still caught.
+                continue
             key = tuple(row[:-1])
             require(
                 len(row) == len(fields)

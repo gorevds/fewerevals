@@ -137,6 +137,7 @@ def test_errors_reach_the_panel_without_paths(panel, change, message):
 def test_malformed_requests(panel):
     assert panel(body=b"{")[0].status == 400
     assert panel(body=b"")[0].status == 400
+    assert panel(body=b"{}", Content_Length="many")[0].status == 400
     response, text = panel(body=b"{}", Content_Length="16000001")
     assert response.status == 400 and "16 MB" in text
 
@@ -179,3 +180,11 @@ def test_junit_outcomes():
 
 def test_demo_is_stable():
     assert demo() == demo()
+
+
+def test_refusal_arrives_before_a_large_body_is_read(panel):
+    body = b" " * 20_000_000
+    response, text = panel(body=body)
+    assert response.status == 400 and "16 MB" in text
+    assert panel(body=body[:5_000_000], Origin="https://example.org")[0].status == 403
+    assert panel("GET", "/secret/")[0].status == 200

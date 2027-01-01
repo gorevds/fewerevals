@@ -8,6 +8,8 @@
 - Require `input_price` and `output_price` together and say so.
 - Test minimax calendars, adaptive and static forecast plans and first looks against direct enumeration on short rows. Test the local panel over HTTP, including the token, host, origin, size and single live submission checks.
 - Run the tests on Linux, Windows and macOS with GitHub Actions.
+- Skip blank lines in `fewerevals-csv` answers, which Python writes on Windows when a CSV file is opened without `newline=""`. Missing or duplicate records are still rejected.
+- Let the browser see why the local panel refused a request. On Windows the connection could be reset first.
 - Accept the ancillary files of manuscript version 13.0 in `benchmarks/verify_paper.py`. Appendix references follow that version.
 
 No decision rule, stopping calculation, report field or checkpoint format changed.

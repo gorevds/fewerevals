@@ -38,6 +38,8 @@ def _load(path, fields, enrollment):
         if tuple(next(rows, ())) != header:
             raise ValueError("Expected " + ",".join(header))
         for row in rows:
+            if not row:
+                continue
             key = tuple(row[: len(fields)])
             if (
                 len(row) != len(header)
