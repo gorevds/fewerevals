@@ -1,13 +1,13 @@
 """Find AI regressions with few new grades. Only `run --live`, `fetch`, `publish --upload` and a live panel use the network."""
 
 import argparse
-from contextlib import contextmanager
 from fractions import Fraction
 from importlib import import_module
 from importlib.util import find_spec
 from importlib.resources import files
 from inspect import signature
 from pathlib import Path
+from contextlib import contextmanager
 import json
 import shutil
 import signal
