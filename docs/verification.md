@@ -1,13 +1,13 @@
 # Checks for 2.0.0rc5
 
-The Python core runs without network access or mandatory third-party packages. Testing used Linux, Python 3.10 and 3.12. The local browser checks used Chromium. Windows and macOS launchers are provided but have not been executed on those systems. The demo uses a synthetic bank. An optional check constructs trial orders from published study counts. No real candidate prompts, credentials or client evaluation data are included.
+The Python core runs without network access or mandatory third-party packages. Continuous integration runs the tests on Linux with Python 3.10 to 3.14 and on Windows and macOS with Python 3.12. The local browser checks used Chromium. Windows and macOS launchers are provided but have not been executed on those systems. The demo uses a synthetic bank. An optional check constructs trial orders from published study counts. No real candidate prompts, credentials or client evaluation data are included.
 
 | Component | Check | Limit |
 |---|---|---|
-| Core, runtime and CLI | 333 passed in the base environment. The 11 optional tests were skipped there and last exercised for rc4. | Finite checks, without a new proof of statistical validity |
+| Core, runtime and CLI | 333 passed in the base environment. The 11 optional tests were skipped there. Continuous integration runs all of them except the Promptfoo evaluation with the real packages on Python 3.12. | Finite checks, without a new proof of statistical validity |
 | Calendars, forecast plans and first looks | Direct enumeration of every calendar for rows of up to 8 grades and every adaptive or static plan for rows of up to 5 grades. The faster planner matched the rc4 planner on 1.45 million batch choices. The faster score, boundary and first-look code matched the previous version on 771,710 scores, 2,050 boundary distributions and 3,559 cost tables. | Short rows and a few prices only |
 | Local panel | HTTP requests for the token, host, origin, content type, size and single live submission rules | No browser automation in this candidate |
-| [Paper v13.0](paper-checks.md) | 39,660 batch replays against the serial reference with list, prefix, effective level and request checks | Generated orders from archived totals differ from the original response sequences. |
+| [Paper v13.0](paper-checks.md) | 39,696 batch replays against the serial reference, including three banks, with list, prefix, effective level, request and certificate checks | Generated orders from archived totals differ from the original response sequences. |
 | Finite prefix engine | 2,368 labelled banks per rule for exact, fixed, Hochberg and closed Simes, including width and replay checks | Small banks only |
 | LangChain 1.9.8 core and LlamaIndex 0.14.26 core | 16 adapter tests with synchronous local models and callables | No production agent, async or streaming path |
 | LangSmith 0.18.4, Braintrust 0.59.0 and Inspect AI 0.3.299 | 26 tests including native SDK values and local logs | Remote reads and aggregate publishing exercised using doubles. No hosted account contacted. |
@@ -16,7 +16,7 @@ The Python core runs without network access or mandatory third-party packages. T
 | Pinbench 0.1.0 and OptStop 0.5.0 | Earlier rc2 checks on 240 paired trials | See [scope and sampling warnings](rivals.md) |
 | Price-aware schedules | Small exact price oracles and direct shuffled-order replays | A fitted forecast can lose to a simple baseline. |
 
-The groups overlap. Do not add the test counts. The local CI check executes the generated installation and gate commands. No hosted workflow was triggered.
+The groups overlap. Do not add the test counts. The local CI check executes the generated installation and gate commands. The generated workflow has not been run on a hosted runner.
 
 ## Reproduce
 
