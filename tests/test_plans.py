@@ -142,6 +142,32 @@ def test_forecast_plans(model):
                         assert bill <= best
 
 
+@pytest.mark.parametrize("model", planner.MODELS)
+def test_later_orders_take_the_shortest_cheapest_block(model):
+    n = 6
+    for h in range(1, n + 1):
+        for old in range(n + 1):
+            value = adaptive_value(n, h, old, model)
+            for x in range(h):
+                for y in range(n - h + 1):
+                    rest = n - x - y
+                    for left in range(1, min(rest, 4) + 1):
+                        if x + y == 0:
+                            continue
+                        costs = [
+                            k
+                            + sum(
+                                p * value(x + i, y + k - i, left - 1)
+                                for i, p in words(n, old, model, x, y, k).items()
+                            )
+                            for k in (range(1, rest + 1) if left > 1 else [rest])
+                        ]
+                        k = planner.next_batch(n, h, old, x, y, left, model)
+                        best = min(costs)
+                        assert best == value(x, y, left)
+                        assert k == (1 + costs.index(best) if left > 1 else rest)
+
+
 def test_planner_inputs():
     with pytest.raises(ValueError, match="no submissions left"):
         planner.next_batch(5, 2, 4, 0, 0, 0)
