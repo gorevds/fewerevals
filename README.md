@@ -34,7 +34,7 @@ The [offline checker](docs/paper-checks.md) compares the product against the pap
 1. Clone the repository and open [Demo.html](Demo.html) locally for an interactive example without installing anything.
 2. With Python 3.10+ installed, open **Start.cmd** on Windows or **Start.command** on macOS. On Linux, or if your system blocks launchers, run `python3 start.py` in this folder. The panel runs on a private loopback URL until you stop the terminal. The core needs no external packages.
 3. The demo deliberately fails on **case-41** and **case-42**. Choose CSV and select [cases.csv](examples/quickstart/cases.csv). Set **Loss count** to 2 and run. The decision is PASS. Change the count to 1 and run again. A previously correct answer now fails, so the decision is FAIL.
-4. Save JSON or use the CLI to produce HTML and JUnit. The dashboard can repeat an evaluation on 20 different orders of the same observations. Rerunning archived grades never changes what was already billed.
+4. Save JSON or use the CLI to produce HTML and JUnit. The [report reference](docs/reports.md) explains every field and exit status. The dashboard can repeat an evaluation on 20 different orders of the same observations. Rerunning archived grades never changes what was already billed.
 
 Run the first two commands from the repository root with Python 3.10 or later. Use a virtual environment and substitute its Python command if needed. The first two commands work offline. For the optional installation and CI example, build the wheel from this checkout. Building may download packaging tools.
 

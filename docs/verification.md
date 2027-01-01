@@ -4,7 +4,7 @@ The Python core runs without network access or mandatory third-party packages. T
 
 | Component | Check | Limit |
 |---|---|---|
-| Core, runtime and CLI | 285 passed in the base environment. The 11 optional tests were skipped there and last exercised for rc4. | Finite checks, without a new proof of statistical validity |
+| Core, runtime and CLI | 319 passed in the base environment. The 11 optional tests were skipped there and last exercised for rc4. | Finite checks, without a new proof of statistical validity |
 | Calendars, forecast plans and first looks | Direct enumeration of every calendar for rows of up to 8 grades and every adaptive or static plan for rows of up to 5 grades. The faster planner matched the rc4 planner on 1.45 million batch choices. | Short rows and a few prices only |
 | Local panel | HTTP requests for the token, host, origin, content type, size and single live submission rules | No browser automation in this candidate |
 | [Paper v13.0](paper-checks.md) | 39,660 batch replays against the serial reference with list, prefix, effective level and request checks | Generated orders from archived totals differ from the original response sequences. |

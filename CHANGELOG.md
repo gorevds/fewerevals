@@ -8,6 +8,7 @@
 - Require `input_price` and `output_price` together and say so.
 - Test minimax calendars, adaptive and static forecast plans and first looks against direct enumeration on short rows. Test the local panel over HTTP, including the token, host, origin, size and single live submission checks.
 - Run the tests on Linux, Windows and macOS with GitHub Actions.
+- Describe every report field, task status and exit status in `docs/reports.md`. A test keeps the description complete.
 - Plan adaptive orders about twice as fast and with less memory on rows of 100 to 200 trials. The chosen orders are identical.
 - Skip blank lines in `fewerevals-csv` answers, which Python writes on Windows when a CSV file is opened without `newline=""`. Missing or duplicate records are still rejected.
 - Let the browser see why the local panel refused a request. On Windows the connection could be reset first.
