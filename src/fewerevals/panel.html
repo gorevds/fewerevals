@@ -24,7 +24,7 @@ button:disabled{opacity:.55;cursor:progress}button#configured{width:100%;margin-
 .stats>div{border-left:3px solid #dfebe8;padding:1px 12px}.num{font-size:clamp(20px,2.4vw,30px);letter-spacing:-1px;font-weight:650;font-variant-numeric:tabular-nums}
 .state{font-weight:700;font-size:13px;padding:5px 10px;border-radius:6px;color:#116150;background:#e2f5ef}
 .bad{background:#fff0eb;color:#ad4229}.wait{background:#fff3ce;color:#8b5a00}
-.scroll{overflow:auto;max-height:430px;margin-top:10px}table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:14px;white-space:nowrap}
+.scroll{overflow:auto;margin-top:10px}.long .scroll{max-height:430px}.long th{position:sticky;top:0;background:white}@media print{.long .scroll{max-height:none}}table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:14px;white-space:nowrap}
 th,td{text-align:right;border-bottom:1px solid #e8edef;padding:9px 10px}
 th:first-child,td:first-child{text-align:left;padding-left:0}th{font-size:12px;color:#54697c;position:sticky;top:0;background:white;z-index:1}
 .bar{min-width:75px;display:block;background:#edf2f4;border-radius:5px;overflow:hidden}.bar b{display:block;height:8px;background:#168374}.bar b.risk{background:#537bc1}
@@ -96,7 +96,7 @@ function render(r){
   c.append(el('p','Green shows exact policies. Blue shows statistical policies. Bill change uses a flat unit price and the selected first-wave discount. Misses are observed on this order only.','note'));
  }
  if(r.tasks&&r.rule){
-  const c=card('Task evidence'),b=el('button','Only flagged','compact');c.firstChild.append(b);
+  const size=Object.keys(r.tasks).length,c=card('Task evidence · '+fmt(size)+(size===1?' task':' tasks')),b=el('button','Only flagged','compact');c.classList.add('long');c.firstChild.append(b);
   let flags=false;function fill(){let body=c.querySelector('.scroll');if(body)body.remove();
   let items=Object.entries(r.tasks).sort((a,b)=>Number((r.regressions||r.verified_so_far)?.includes(b[0]))-Number((r.regressions||r.verified_so_far)?.includes(a[0])));
   grid(c,['Task','Status','Old wins','Read','New wins','Failures','Threshold'],items.filter(([t,x])=>!flags||(r.regressions||r.verified_so_far)?.includes(t)).map(([t,x])=>[t,x.status,x.old+' / '+x.n,x.observed,x.successes,x.failures,x.threshold??'n/a']))}

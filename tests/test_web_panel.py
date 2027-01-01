@@ -188,3 +188,13 @@ def test_refusal_arrives_before_a_large_body_is_read(panel):
     assert response.status == 400 and "16 MB" in text
     assert panel(body=body[:5_000_000], Origin="https://example.org")[0].status == 403
     assert panel("GET", "/secret/")[0].status == 200
+
+
+def test_only_the_task_table_scrolls():
+    # A limit on every table once hid rules below the tenth row.
+    from importlib.resources import files
+
+    page = files("fewerevals").joinpath("panel.html").read_text(encoding="utf-8")
+    assert ".scroll{overflow:auto;margin-top:10px}" in page
+    assert ".long .scroll{max-height:430px}" in page
+    assert page.count("classList.add('long')") == 1

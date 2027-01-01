@@ -9,6 +9,7 @@
 - Test minimax calendars, adaptive and static forecast plans and first looks against direct enumeration on short rows. Test the local panel over HTTP, including the token, host, origin, size and single live submission checks.
 - Run the tests on Linux, Windows and macOS with GitHub Actions.
 - Test the LangSmith, Braintrust, Inspect, LangChain, LlamaIndex, AgentAssay and Reliagate adapters with the real packages in continuous integration, offline.
+- Show every rule in the comparison table of the panel and of HTML reports. Rows beyond the tenth were hidden in a scrolling area without a hint. The task table names its size and keeps its header in view.
 - Say where an input file is wrong, by CSV line or by task and id. A malformed CSV file used to stop with the single word `Error`.
 - Explain every command and option in `--help`. `run` and `compare` were missing from the list.
 - Describe every report field, task status and exit status in `docs/reports.md`. A test keeps the description complete.
