@@ -1,6 +1,7 @@
 """Text for people goes to standard error. Standard output stays JSON."""
 
 import json
+from pathlib import Path
 
 import pytest
 
@@ -127,3 +128,12 @@ def test_comparison_interval_uses_the_seed(tmp_path, capsys):
         assert f"change: {100 * low:+.1f} to {100 * high:+.1f} points.\n" in text
         ends.add((low, high))
     assert len(ends) == 2
+
+
+def test_readme_shows_the_real_table(capsys):
+    readme = Path(__file__).parents[1] / "README.md"
+    if not readme.exists():
+        pytest.skip("README is not part of this installation")
+    assert main(["demo", "--paper"]) == 0
+    shown = capsys.readouterr().err
+    assert "```\n" + shown + "```\n" in readme.read_text(encoding="utf-8")

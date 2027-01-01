@@ -380,3 +380,46 @@ def test_csv_header_and_measurements(tmp_path):
     with pytest.raises(ValueError) as error:
         load(path)
     assert str(error.value) == "CSV line 2: cost is not a number"
+
+
+@pytest.mark.parametrize(
+    "line, message",
+    [
+        ('{"task": "a", "id": 2, "old": 1}', "Record 2: Require printable"),
+        ('{"task": "a", "id": " 2", "old": 1}', "Record 2: Require printable"),
+        ('{"task": "a" "id": "2"}', "Line 3, column 14: Expecting ',' delimiter"),
+        ('{"task": "a", "task": "b"}', "Line 3: Repeated JSON key"),
+        ('{"task": "a", "id": "2", "old": NaN}', "Line 3: Invalid JSON number"),
+    ],
+)
+def test_json_lines_errors_name_the_place(tmp_path, line, message):
+    path = tmp_path / "cases.jsonl"
+    path.write_text('{"task": "a", "id": "1", "old": 1}\n\n' + line + "\n")
+    with pytest.raises(ValueError) as error:
+        load(path)
+    assert str(error.value).startswith(message)
+
+
+def test_two_exports_explain_how_they_differ(tmp_path, capsys):
+    old, new = tmp_path / "old.csv", tmp_path / "new.csv"
+    old.write_text("task,id,score,expected\na,1,1,x\na,2,1,x\na,3,1,x\n")
+    new.write_text("task,id,score,expected\na,1,1,x\nb,2,1,x\n")
+    args = ["run", old, "--new", new]
+    assert stopped(capsys, *args).strip() == (
+        "FewerEvals stopped: The two result sets differ: "
+        "2 only in the old results, first task a, id 2; "
+        "1 only in the new results, first task b, id 2"
+    )
+    new.write_text("task,id,score,expected\na,1,1,x\na,2,1,secret\na,3,1,x\n")
+    text = stopped(capsys, *args)
+    assert "Task a, id 2: expected differs between the result sets" in text
+    assert "secret" not in text
+
+
+def test_score_key_errors_name_the_record(tmp_path):
+    path = tmp_path / "old.csv"
+    path.write_text("task,id,exact\na,1,1\na,2,0.5\n")
+    with pytest.raises(ValueError, match="Record 2: exact must be 0 or 1"):
+        load(path, score_key="exact")
+    with pytest.raises(ValueError, match="Record 1: other is missing"):
+        load(path, score_key="other")

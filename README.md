@@ -15,19 +15,27 @@ python3 -m pip install https://github.com/gorevds/fewerevals/archive/refs/tags/v
 fewerevals demo --paper --html comparison.html
 ```
 
-Open `comparison.html` to compare decisions and evaluation counts. To work from source, [download the repository](https://github.com/gorevds/fewerevals/archive/refs/heads/main.zip) or clone it with `git clone https://github.com/gorevds/fewerevals.git`.
+The command compares the rules on 42 tasks with 50 attempts each. Two tasks got worse.
 
-## New in this candidate
-
-The library now has an open license. `run`, `compare`, `demo` and `benchmark` print a short summary or a table on standard error, while standard output remains JSON. An invalid option is named in the error message. Continuous integration runs the tests on Linux, Windows and macOS. The calendars, forecast plans and first looks are tested against direct enumeration on short rows, and the local panel is tested over HTTP. Rows of 100 to 200 trials are planned two to four times as fast. No decision rule changed since rc4. See the [change log](CHANGELOG.md).
-
-The [statistical prefix rules](docs/statistics.md#finite-bank-audits) include `pooled`, `cal-pooled` and `cal-hochberg`. All three can omit real losses. Keep the default exact decision if every loss matters. To compare the three methods on synthetic grades without model calls, run this from the checkout.
-
-```sh
-python3 start.py demo --paper --html comparison.html
+```
+rule          decision  grades  orders  flat cost  missed
+full          FAIL       2,100       1    1,050.0       0
+exact         FAIL       1,660       8    1,345.0       0
+minimax       FAIL       1,828       5    1,135.0       0
+static        FAIL       1,709       5      953.0       0
+adaptive      FAIL       1,666       5      910.0       0
+one-look      FAIL       1,347       5      864.0       0
+fixed         FAIL       1,266       8      951.0       0
+hochberg      FAIL       1,108      11      835.0       0
+closed        FAIL       1,108      11      835.0       0
+cal-hochberg  FAIL       1,087      11      835.0       0
+pooled        FAIL       1,087      11      835.0       0
+cal-pooled    FAIL       1,087      11      835.0       0
 ```
 
-The [offline checker](docs/paper-checks.md) compares the product against the paper's serial code. The paper’s optional product comparison pins [v2.0.0rc3](https://github.com/gorevds/fewerevals/tree/v2.0.0rc3).
+Without early stopping the check needs all 2,100 grades. The default rule `adaptive` needed 1,666 and is exact, like the four rules above it. The rules below it need fewer grades but can omit real losses, so choose them only if you accept that risk. The flat cost counts one unit per grade and half a unit in the first order.
+
+Open `comparison.html` for the same table in a browser. To work from source, [download the repository](https://github.com/gorevds/fewerevals/archive/refs/heads/main.zip) or clone it with `git clone https://github.com/gorevds/fewerevals.git`.
 
 ## First run
 
@@ -115,6 +123,12 @@ This replays the saved data locally. For live evaluation, stop the panel and edi
 ## What has been tested
 
 The [package comparison](docs/comparison.md) and [follow-up analysis](docs/improvements.md) provide scripts, synthetic inputs, decisions, prices and order sensitivity. Read [verification](docs/verification.md) for checked versions, remaining gaps and reproduction. An adaptive forecast can lose to a simple discounted full order. Evaluate actual provider bills and overhead on held-out releases before changing a production gate. This research release candidate has not been validated in production.
+
+The [offline checker](docs/paper-checks.md) compares the product against the paper's serial code. The paper’s optional product comparison pins [v2.0.0rc3](https://github.com/gorevds/fewerevals/tree/v2.0.0rc3).
+
+## New in this candidate
+
+The library now has an open license. `run`, `compare`, `demo` and `benchmark` print a short summary or a table on standard error, while standard output remains JSON. An invalid option is named in the error message. Continuous integration runs the tests on Linux, Windows and macOS. The calendars, forecast plans and first looks are tested against direct enumeration on short rows, and the local panel is tested over HTTP. Rows of 100 to 200 trials are planned two to four times as fast. No decision rule changed since rc4. See the [change log](CHANGELOG.md).
 
 ## License and citation
 

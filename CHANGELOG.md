@@ -12,7 +12,8 @@
 - Show every rule in the comparison table of the panel and of HTML reports. Rows beyond the tenth were hidden in a scrolling area without a hint. The task table names its size. Long task names wrap, so they no longer push the other columns off a narrow screen.
 - Show a saved `compare` report as a table with accuracies, losses, gains and adjusted p-values. It was raw JSON. The summary of `compare` now gives both mean accuracies.
 - Add `compare --bootstrap DRAWS`. The `--seed` option of this command had no effect without it.
-- Say where an input file is wrong, by CSV line or by task and id. A malformed CSV file used to stop with the single word `Error`.
+- Say where an input file is wrong, by CSV line or by task and id. A malformed CSV file used to stop with the single word `Error`. Two exports that do not match now report how many cases each side lacks and name the first one. Errors in JSON Lines give the line and column of the file.
+- Show real output at the top of the README.
 - Explain every command and option in `--help`. `run` and `compare` were missing from the list.
 - Describe every report field, task status and exit status in `docs/reports.md`. A test keeps the description complete.
 - Handle rows of 100 to 200 trials faster and with less memory. The pooled and calibrated rules are about four times as fast, adaptive planning twice. `one-look` no longer runs for minutes. Every score, cutoff and order is identical.
