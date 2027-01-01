@@ -168,6 +168,20 @@ def test_later_orders_take_the_shortest_cheapest_block(model):
                         assert k == (1 + costs.index(best) if left > 1 else rest)
 
 
+def test_first_look_costs_use_the_later_plans():
+    # Doubled costs in units of (n+2)^n, without any exclusion.
+    for n, old, d, orders in [(7, 5, 2, 3), (8, 8, 3, 2), (6, 3, 1, 4)]:
+        h = n - old + d
+        value = adaptive_value(n, h, old, "plugin")
+        for cost, k, c, _, _ in firstlook.options(n, old, d, orders):
+            if c == max(0, k - n + h) - 1:
+                later = sum(
+                    p * value(i, k - i, orders - 1)
+                    for i, p in words(n, old, "plugin", 0, 0, k).items()
+                )
+                assert cost == (k + 2 * later) * (n + 2) ** n
+
+
 def test_planner_inputs():
     with pytest.raises(ValueError, match="no submissions left"):
         planner.next_batch(5, 2, 4, 0, 0, 0)

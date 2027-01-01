@@ -4,7 +4,7 @@ from bisect import bisect_right
 from dataclasses import dataclass
 from fractions import Fraction
 from functools import lru_cache
-from math import comb
+from math import comb, lcm
 from random import SystemRandom
 from collections import Counter
 from collections.abc import Mapping
@@ -119,6 +119,18 @@ def repeated(old, drop):
     return Row(tuple(old), len(old) - sum(old.values()) + drop)
 
 
+@lru_cache(maxsize=1024)
+def _mixture(n, h):
+    """Alternative failure counts with integer weights over a common scale."""
+    weights = {}
+    for a, w in ((0, 4), (1, 2), (3, 2), (6, 1), (9, 1)):
+        b = a * h // 10
+        weights[b] = weights.get(b, 0) + w
+    common = lcm(*(comb(n, b) for b in weights))
+    parts = tuple((b, w * (common // comb(n, b))) for b, w in weights.items())
+    return parts, 10 * common, comb(n, h)
+
+
 @lru_cache(120000)
 def evidence(n, h, t, x):
     """Inverse likelihood mixture. Called before verification, x is failures."""
@@ -126,14 +138,10 @@ def evidence(n, h, t, x):
         return Fraction(0)
     if t == 0:
         return Fraction(1)
-    null = Fraction(comb(n - t, h - x), comb(n, h))
-    alt = sum(
-        Fraction(w * comb(n - t, b - x), 10 * comb(n, b))
-        for a, w in ((0, 4), (1, 2), (3, 2), (6, 1), (9, 1))
-        for b in (a * h // 10,)
-        if b >= x
-    )
-    return min(Fraction(1), null / alt) if alt else Fraction(1)
+    parts, scale, total = _mixture(n, h)
+    null = scale * comb(n - t, h - x)
+    alt = total * sum(w * comb(n - t, b - x) for b, w in parts if b >= x)
+    return Fraction(null, alt) if null < alt else Fraction(1)
 
 
 def cutoff(rule, m, verified, beta):

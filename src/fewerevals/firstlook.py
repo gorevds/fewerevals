@@ -4,40 +4,25 @@ from fractions import Fraction as Q
 from functools import lru_cache
 from math import comb
 
-from .planner import next_batch as _next
+from .planner import _choices, _costs, next_batch as _next
 
 
-@lru_cache(maxsize=512)
+@lru_cache(maxsize=16)
 def options(n, old, d, K):
     """Integer doubled cost numerators, in units of (n+2)^n."""
     h = n - old + d
     assert 1 <= h <= n
-    a, b = n - old + 1, old + 1
-
-    @lru_cache(None)
-    def value(x, y, r):
-        if x >= h or y > n - h:
-            return 0
-        remaining = n - x - y
-        k = _next(n, h, old, x, y, r)
-        assert 1 <= k <= remaining
-        total = 2 * k * (n + 2) ** remaining
-        if k < remaining:
-            assert r > 1
-            total += sum(
-                comb(k, i) * a**i * b ** (k - i) * value(x + i, y + k - i, r - 1)
-                for i in range(k + 1)
-            )
-        return total
+    later = ()
+    if K > 1:
+        # These costs already include the chance of one ordered prefix.
+        _choices(n, h, old, K - 1, "plugin", False)
+        later = _costs(n, h, old, K - 1, "plugin", False)[0]
 
     table = []
     for k in range(1 if K > 1 else n, n + 1):
         lo = max(0, k - n + h)
         hi = min(h - 1, k)
-        charges = [
-            comb(k, x) * a**x * b ** (k - x) * value(x, k - x, K - 1)
-            for x in range(lo, hi + 1)
-        ]
+        charges = [2 * comb(k, x) * later[x][k - x] for x in range(lo, hi + 1)]
         cost = k * (n + 2) ** n + sum(charges)
         ways = 0
         table.append((cost, k, lo - 1, ways, comb(n, k)))

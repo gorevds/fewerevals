@@ -9,7 +9,7 @@
 - Test minimax calendars, adaptive and static forecast plans and first looks against direct enumeration on short rows. Test the local panel over HTTP, including the token, host, origin, size and single live submission checks.
 - Run the tests on Linux, Windows and macOS with GitHub Actions.
 - Describe every report field, task status and exit status in `docs/reports.md`. A test keeps the description complete.
-- Plan adaptive orders about twice as fast and with less memory on rows of 100 to 200 trials. The chosen orders are identical.
+- Handle rows of 100 to 200 trials faster and with less memory. The pooled and calibrated rules are about four times as fast, adaptive planning twice. `one-look` no longer runs for minutes. Every score, cutoff and order is identical.
 - Skip blank lines in `fewerevals-csv` answers, which Python writes on Windows when a CSV file is opened without `newline=""`. Missing or duplicate records are still rejected.
 - Let the browser see why the local panel refused a request. On Windows the connection could be reset first.
 - Accept the ancillary files of manuscript version 13.0 in `benchmarks/verify_paper.py`. Appendix references follow that version.
