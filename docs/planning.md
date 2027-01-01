@@ -57,4 +57,6 @@ A larger drop gives fewer false alarms and overlooks larger real losses. Decide 
 
 A real loss usually resolves earlier or later than the forecast. Use `--max-calls` to bound a live run.
 
+Calculating plans for many different tasks of 100 to 200 attempts can take a few minutes. Choose fewer rules with `--rule` to shorten it. Further simulated audits add little time. For tasks of more than 200 attempts the default rules are `exact`, `minimax` and `hochberg`.
+
 From Python call `fewerevals.plan(cases, drop=9)`. It returns the same report as a dictionary.

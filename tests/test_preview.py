@@ -160,6 +160,16 @@ def test_command(tmp_path, capsys):
     assert json.loads(target.read_text())["first_rate"] == 0.5
 
 
+def test_long_rows_announce_the_wait(tmp_path, capsys):
+    path = tmp_path / "old.csv"
+    path.write_text("task,id,old\n" + "".join(f"a,{i},1\n" for i in range(101)))
+    args = ["plan", str(path), "--drop", "40", "--repeats", "1", "--rule"]
+    assert cli.main([*args, "hochberg"]) == 0
+    assert capsys.readouterr().err.startswith("Planning tasks of more than 100")
+    assert cli.main([*args, "exact"]) == 0
+    assert "Planning" not in capsys.readouterr().err
+
+
 def test_guide_shows_the_real_output(tmp_path, monkeypatch, capsys):
     path = Path(__file__).parents[1] / "docs" / "planning.md"
     text = path.read_text(encoding="utf-8")

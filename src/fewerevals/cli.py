@@ -1,6 +1,7 @@
 """Find AI regressions with few new grades. Only `run --live`, `fetch`, `publish --upload` and a live panel use the network."""
 
 import argparse
+from collections import Counter
 from fractions import Fraction
 from importlib import import_module
 from importlib.util import find_spec
@@ -573,8 +574,16 @@ def command(a):
 
         _paths([a.file], [a.output])
         skip = ("action", "file", "format", "score_key", "output")
+        rows = load(a.file, a.format, score_key=a.score_key)
+        longest = max(Counter(row["task"] for row in rows).values())
+        if 100 < longest <= 200 and a.rules != ["exact"]:
+            print(
+                "Planning tasks of more than 100 attempts can take a few minutes.",
+                file=sys.stderr,
+                flush=True,
+            )
         res = plan(
-            load(a.file, a.format, score_key=a.score_key),
+            rows,
             **{k: v for k, v in vars(a).items() if k not in skip},
         )
         data = json.dumps(res, indent=2, allow_nan=False)
