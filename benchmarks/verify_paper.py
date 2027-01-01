@@ -1,4 +1,4 @@
-"""Compare batch replay with the serial audit from the v12.2 paper, offline."""
+"""Compare batch replay with the serial audit from the paper, offline."""
 
 import argparse
 import csv
@@ -14,9 +14,16 @@ from runpy import run_path
 SRC = Path(__file__).resolve().parents[1] / "src"
 RULES = ("exact", "fixed", "hochberg", "cal-hochberg", "pooled", "cal-pooled")
 MODES = ("independent", "marginal", "marginal-grid")
+# SHA-256 after normalizing line endings. From v13.0 the appendices J and L are A and B,
+# which changed four comments in the serial audit.
 FILES = {
-    "checks/online.py": "8cf5bdeaea0c7742492d2428bf680484967045c59fba0e71cddf815db70aa77d",
-    "reproduction/groups.csv": "d4d3a0557edb98972dfe33e11b2ed1de777d3f00c06d98ad11bd7e3db18dea79",
+    "checks/online.py": {
+        "8cf5bdeaea0c7742492d2428bf680484967045c59fba0e71cddf815db70aa77d": "v12.2",
+        "6b8237571ecc461c62319c9db225ebcc4b944caf9420dd25cf96a8031b0eb009": "v13.0",
+    },
+    "reproduction/groups.csv": {
+        "d4d3a0557edb98972dfe33e11b2ed1de777d3f00c06d98ad11bd7e3db18dea79": "v12.2",
+    },
 }
 
 
@@ -26,9 +33,11 @@ def checked_file(paper, name):
         raise SystemExit(
             f"Missing {path}. Supply the paper directory containing checks/."
         )
-    if sha256(path.read_bytes().replace(b"\r\n", b"\n")).hexdigest() != FILES[name]:
-        raise SystemExit(f"Expected the v12.2 version of {path}.")
-    return path
+    digest = sha256(path.read_bytes().replace(b"\r\n", b"\n")).hexdigest()
+    if digest not in FILES[name]:
+        known = " or ".join(FILES[name].values())
+        raise SystemExit(f"Expected {path} from manuscript {known}.")
+    return path, FILES[name][digest]
 
 
 def cases():
@@ -53,7 +62,7 @@ def cases():
             beta = Q(1, 10) + Q(offset, 10**30)
             yield "ties", (1, 2)[::step], ("S" * 8 + "F", "SSSFF")[::step], beta
 
-    # Appendix J.6. Both rows are heavy, with uniform but coupled failure ranks.
+    # Appendix A.6. Both rows are heavy, with uniform but coupled failure ranks.
     for i in range(1, 41):
         ranks = (i, {1: 3, 3: 1}.get(i, i))
         tapes = tuple("S" * (40 - r) + "F" + "S" * (r - 1) for r in ranks)
@@ -69,7 +78,7 @@ def triples():
 
 def banks(paper):
     # Groups retain counts only. Generate fresh example orders with a fixed seed.
-    path = checked_file(paper, "reproduction/groups.csv")
+    path, _ = checked_file(paper, "reproduction/groups.csv")
     with path.open(encoding="utf-8", newline="") as stream:
         groups = list(csv.DictReader(stream))
     rng = Random(712)
@@ -178,7 +187,8 @@ def main(paper, include_banks, certificates):
     from fewerevals import certificate, core
 
     assert Path(core.__file__).resolve() == SRC / "fewerevals/core.py"
-    reference = run_path(str(checked_file(paper, "checks/online.py")))
+    source, edition = checked_file(paper, "checks/online.py")
+    reference = run_path(str(source))
     verify = certificate.verify if certificates else None
     counts, misses = Counter(), Counter()
     for sample in cases():
@@ -198,7 +208,8 @@ def main(paper, include_banks, certificates):
     for label, count in counts.items():
         print(f"{count:>6,} batch replays ({label})")
     print(
-        f"PASS {sum(counts.values()):,} lists and per-row prefix vectors against v12.2"
+        f"PASS {sum(counts.values()):,} lists and per-row prefix vectors against "
+        f"{edition}"
     )
     if certificates:
         print(f"PASS {sum(counts.values()):,} certificates against submitted grades")

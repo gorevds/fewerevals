@@ -1,6 +1,6 @@
-# FewerEvals 2.0.0rc4
+# FewerEvals 2.0.0rc5
 
-Check a model, prompt or agent update against a frozen bank. Identify affected tasks, put a ceiling on new evaluations and stop once the selected decision is known. This release candidate includes a local interface, Python API, command line, tests and reproducible comparisons.
+Check a model, prompt or agent update against a frozen bank. Identify affected tasks, put a ceiling on new evaluations and stop once the selected decision is known. This release candidate includes a local interface, Python API, command line, tests and reproducible comparisons. It is free for any use under [MIT-0](LICENSE), with no attribution required.
 
 [English demo](https://fewerevals.gorev.space/?lang=en) · [Russian demo](https://fewerevals.gorev.space/?lang=ru) · [Paper and verification](docs/paper-checks.md) · [Evaluation rules](docs/statistics.md) · [Reproducible comparisons](docs/comparison.md)
 
@@ -11,7 +11,7 @@ Dmitrii Gorev’s *Least-cost certificates for AI regression audits* studies whe
 Install the tagged release candidate in a virtual environment and run the synthetic example. The example makes no model calls.
 
 ```sh
-python3 -m pip install https://github.com/gorevds/fewerevals/archive/refs/tags/v2.0.0rc4.zip
+python3 -m pip install https://github.com/gorevds/fewerevals/archive/refs/tags/v2.0.0rc5.zip
 fewerevals demo --paper --html comparison.html
 ```
 
@@ -19,7 +19,7 @@ Open `comparison.html` to compare decisions and evaluation counts. To work from 
 
 ## New in this candidate
 
-Fixed-sample comparisons retain fractional thresholds through the decision. Empty CSV measurements remain unknown. Invalid archives fail before dispatch. Checkpoint errors now indicate when to reconcile previous requests. Use a single regular ledger file, without symbolic links or hard links. See [recovery instructions](docs/operations.md).
+The library now has an open license. `run`, `compare`, `demo` and `benchmark` print a short summary or a table on standard error, while standard output remains JSON. An invalid option is named in the error message. Continuous integration runs the tests on Linux, Windows and macOS. The calendars, forecast plans and first looks are tested against direct enumeration on short rows, and the local panel is tested over HTTP. No decision rule changed since rc4. See the [change log](CHANGELOG.md).
 
 The [statistical prefix rules](docs/statistics.md#finite-bank-audits) include `pooled`, `cal-pooled` and `cal-hochberg`. All three can omit real losses. Keep the default exact decision if every loss matters. To compare the three methods on synthetic grades without model calls, run this from the checkout.
 
@@ -42,7 +42,7 @@ Run the first two commands from the repository root with Python 3.10 or later. U
 python3 start.py doctor
 python3 start.py run --config examples/quickstart/fewerevals.json -o result.json --html result.html --junit result.xml
 python3 -m pip wheel --no-deps . -w dist
-python3 -m pip install --no-index --no-deps dist/fewerevals-2.0.0rc4-py3-none-any.whl
+python3 -m pip install --no-index --no-deps dist/fewerevals-2.0.0rc5-py3-none-any.whl
 fewerevals init evals --ci
 fewerevals run --config evals/fewerevals.json
 ```
@@ -115,3 +115,7 @@ This replays the saved data locally. For live evaluation, stop the panel and edi
 ## What has been tested
 
 The [package comparison](docs/comparison.md) and [follow-up analysis](docs/improvements.md) provide scripts, synthetic inputs, decisions, prices and order sensitivity. Read [verification](docs/verification.md) for checked versions, remaining gaps and reproduction. An adaptive forecast can lose to a simple discounted full order. Evaluate actual provider bills and overhead on held-out releases before changing a production gate. This research release candidate has not been validated in production.
+
+## License and citation
+
+FewerEvals is released under the [MIT No Attribution license](LICENSE). Use, change, sell and redistribute it without asking and without keeping a notice. Optional third-party packages keep their own terms. If the library or the paper helps your work, a citation is welcome. See [CITATION.cff](CITATION.cff).

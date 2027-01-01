@@ -1,11 +1,13 @@
-# Checks for 2.0.0rc4
+# Checks for 2.0.0rc5
 
 The Python core runs without network access or mandatory third-party packages. Testing used Linux, Python 3.10 and 3.12. The local browser checks used Chromium. Windows and macOS launchers are provided but have not been executed on those systems. The demo uses a synthetic bank. An optional check constructs trial orders from published study counts. No real candidate prompts, credentials or client evaluation data are included.
 
 | Component | Check | Limit |
 |---|---|---|
-| Core, runtime and CLI | 229 passed in the base environment, with 11 optional tests exercised in separate environments | Finite checks, without a new proof of statistical validity |
-| [Paper v12.2](paper-checks.md) | 39,696 batch replays against the serial reference with list, prefix, effective level and request checks | Generated orders from archived totals differ from the original response sequences. |
+| Core, runtime and CLI | 275 passed in the base environment. The 11 optional tests were skipped there and last exercised for rc4. | Finite checks, without a new proof of statistical validity |
+| Calendars, forecast plans and first looks | Direct enumeration of every calendar for rows of up to 8 grades and every adaptive or static plan for rows of up to 5 grades | Short rows and a few prices only |
+| Local panel | HTTP requests for the token, host, origin, content type, size and single live submission rules | No browser automation in this candidate |
+| [Paper v13.0](paper-checks.md) | 39,660 batch replays against the serial reference with list, prefix, effective level and request checks | Generated orders from archived totals differ from the original response sequences. |
 | Finite prefix engine | 2,368 labelled banks per rule for exact, fixed, Hochberg and closed Simes, including width and replay checks | Small banks only |
 | LangChain 1.9.8 core and LlamaIndex 0.14.26 core | 16 adapter tests with synchronous local models and callables | No production agent, async or streaming path |
 | LangSmith 0.18.4, Braintrust 0.59.0 and Inspect AI 0.3.299 | 26 tests including native SDK values and local logs | Remote reads and aggregate publishing exercised using doubles. No hosted account contacted. |

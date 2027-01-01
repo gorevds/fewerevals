@@ -24,9 +24,9 @@ SEQUENTIAL = ("sprt", "paired", "precision")
 RULES = EXACT + ("one-look",) + RANK[1:] + SEQUENTIAL
 
 
-def _num(v):
+def _num(v, name="Each measurement"):
     if type(v) not in (int, float) or not math.isfinite(v) or v < 0:
-        raise ValueError("Expected finite nonnegative number")
+        raise ValueError(f"{name} must be a finite nonnegative number")
     return v
 
 
@@ -261,26 +261,30 @@ def run(
         dependence != "independent" and rule not in RANK[1:]
     ):
         raise ValueError("Choose a dependence setting for a statistical prefix rule")
-    for v, minimum in [
-        (orders, 1),
-        (drop, 1),
-        (workers, 1),
-        (max_calls, 0),
-        (width, 1),
+    for name, v, minimum, optional in [
+        ("orders", orders, 1, False),
+        ("drop", drop, 1, False),
+        ("workers", workers, 1, False),
+        ("max_calls", max_calls, 0, True),
+        ("width", width, 1, True),
     ]:
-        if v is not None and (type(v) is not int or v < minimum):
-            raise ValueError("Invalid integer limit")
-    if orders is None or workers is None or drop is None:
-        raise ValueError("Invalid integer limit")
+        if v is None and optional:
+            continue
+        if type(v) is not int or v < minimum:
+            raise ValueError(f"{name} must be an integer of at least {minimum}")
     if orders > 20 and rule in ("static", "adaptive", "one-look", "dual", "guard"):
         raise ValueError("Use up to 20 waves for dynamic plans")
-    if workers > 64 or seed is not None and type(seed) is not int:
-        raise ValueError("Invalid concurrency or seed")
-    if _num(first_rate) > 1:
+    if workers > 64:
+        raise ValueError("workers must be at most 64")
+    if seed is not None and type(seed) is not int:
+        raise ValueError("seed must be an integer")
+    if _num(first_rate, "first_rate") > 1:
         raise ValueError("first_rate must be in [0,1]")
-    if input_price is not None or output_price is not None:
-        _num(input_price)
-        _num(output_price)
+    if (input_price is None) != (output_price is None):
+        raise ValueError("Set input_price and output_price together")
+    if input_price is not None:
+        _num(input_price, "input_price")
+        _num(output_price, "output_price")
     if beta is None and rule not in EXACT:
         raise ValueError("Specify a risk allowance for statistical rules")
     if beta is not None and rule in EXACT:

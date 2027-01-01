@@ -1,0 +1,89 @@
+"""Text for people goes to standard error. Standard output stays JSON."""
+
+import json
+
+import pytest
+
+from fewerevals.cli import main
+from fewerevals.summary import summarize, table
+
+CSV = "task,id,old,candidate\n" + "".join(
+    f"{t},{i},1,{int(i > bad)}\n"
+    for t, bad in (("a", 3), ("b", 0))
+    for i in range(1, 9)
+)
+
+
+@pytest.fixture
+def cases(tmp_path):
+    path = tmp_path / "cases.csv"
+    path.write_text(CSV)
+    return str(path)
+
+
+def test_run_prints_json_and_a_summary(cases, capsys):
+    assert main(["run", cases, "--drop", "2", "--rule", "exact"]) == 1
+    out = capsys.readouterr()
+    report = json.loads(out.out)
+    assert out.err.startswith("FAIL. 1 task listed: a.\n")
+    assert f"Used {report['calls']} of 16 eligible grades" in out.err
+
+
+def test_statistical_pass_states_its_limit(cases, capsys):
+    args = ["run", cases, "--drop", "8", "--rule", "pooled", "--beta", "1/100"]
+    assert main(args) == 0
+    err = capsys.readouterr().err
+    assert err.startswith("PASS. No task listed.")
+    assert "may omit a loss" in err and "1/100" in err
+
+
+def test_inconclusive_gives_the_reason(cases, capsys):
+    assert main(["run", cases, "--max-calls", "1"]) == 2
+    assert capsys.readouterr().err.startswith("INCONCLUSIVE. Call limit reached")
+    text = summarize({"reason": "callback failed", "verified_so_far": list("abcdefg")})
+    assert "Verified so far: a, b, c, d, e and 2 more." in text
+
+
+def test_comparison_table(cases, capsys):
+    assert main(["benchmark", cases, "--drop", "2", "--paper"]) == 0
+    out = capsys.readouterr()
+    lines = out.err.splitlines()
+    assert lines[0].split() == [
+        "rule",
+        "decision",
+        "grades",
+        "requests",
+        "flat",
+        "cost",
+        "missed",
+    ]
+    assert len(lines) == 13 and lines[1].split()[:3] == ["full", "FAIL", "16"]
+    assert table(json.loads(out.out)["comparison"]) == out.err.rstrip("\n")
+
+
+@pytest.mark.parametrize(
+    "extra,message",
+    [
+        (["--orders", "0"], "orders must be an integer of at least 1"),
+        (["--drop", "0"], "drop must be an integer of at least 1"),
+        (["--workers", "65"], "workers must be at most 64"),
+        (["--max-calls", "-1"], "max_calls must be an integer of at least 0"),
+        (["--rule", "exact", "--width", "0"], "width must be an integer of at least 1"),
+        (["--first-rate", "nan"], "first_rate must be a finite nonnegative number"),
+        (["--input-price", "1"], "Set input_price and output_price together"),
+        (["--input-price", "1", "--output-price", "-1"], "output_price must be"),
+    ],
+)
+def test_errors_name_the_setting(cases, capsys, extra, message):
+    assert main(["run", cases, *extra]) == 2
+    out = capsys.readouterr()
+    assert message in out.err and not out.out
+
+
+def test_missing_optional_package_is_named(cases, capsys, monkeypatch):
+    def absent(cases):
+        raise ModuleNotFoundError("No module named 'pandas'", name="pandas")
+
+    monkeypatch.setattr("fewerevals.connectors.optstop.evaluate", absent)
+    assert main(["rival", "optstop", cases]) == 2
+    assert "optional package pandas" in capsys.readouterr().err

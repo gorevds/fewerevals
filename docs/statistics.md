@@ -11,7 +11,7 @@ Use the finite-list rules when the question is which rows on a frozen bank cross
 
 ## Finite bank audits
 
-The [companion paper](paper-checks.md) asks how many grades determine a fixed list. For a row with n attempts, let h be the number of failures required to establish a loss. In repeated mode h is the historical failure count plus the requested drop. In paired mode only previous wins enter the row, and h is the requested number of lost wins. A row with h greater than n is ineligible.
+Appendix labels below follow version 13.0 of the [companion paper](paper-checks.md), which asks how many grades determine a fixed list. For a row with n attempts, let h be the number of failures required to establish a loss. In repeated mode h is the historical failure count plus the requested drop. In paired mode only previous wins enter the row, and h is the requested number of lost wins. A row with h greater than n is ineligible.
 
 Choose `exact` for the whole loss list without a wave cap, or an exact batch policy such as `adaptive` for a fixed number of waves. Statistical prefix rules can omit losses. They report a task only after observing h failures. Their level limits the probability of at least one omission in one audit under the stated order model. Freeze the grader and trials, then allocate that risk across releases before reading grades.
 
@@ -29,8 +29,8 @@ The boundary distribution uses uniform orders with exactly h failures. For diffe
 ### Choose the order assumption
 
 * `independent` assumes independent uniform permutations of the rows. The default `run` without a seed draws these orders. The guarantee requires a frozen table, even when grades are produced on demand. A shared cache, changing model or response that depends on the batch can violate that model.
-* `marginal` allows dependence between uniform permutations. It uses Appendix L.7 for both Hochberg and pooled variants. Fixed Bonferroni keeps its level. Closed Simes uses the harmonic divisor for arbitrary dependence.
-* `marginal-grid` uses Appendix L.8 for Hochberg and pooled variants when **every eligible row has the same (n,h)**. The adjustment is selected before any grades are requested. For `closed` select `marginal` instead. A grid benchmark labels the closed Simes row with its fallback `marginal` setting. The other rows show their own correction.
+* `marginal` allows dependence between uniform permutations. It uses Appendix B.7 for both Hochberg and pooled variants. Fixed Bonferroni keeps its level. Closed Simes uses the harmonic divisor for arbitrary dependence.
+* `marginal-grid` uses Appendix B.8 for Hochberg and pooled variants when **every eligible row has the same (n,h)**. The adjustment is selected before any grades are requested. For `closed` select `marginal` instead. A grid benchmark labels the closed Simes row with its fallback `marginal` setting. The other rows show their own correction.
 
 This setting only selects the correction. To supply an existing order use `replay`. A fixed replay or a seeded run alone cannot establish randomization. Use `width` to cap the grades per wave for prefix rules. The high-level `orders` setting caps waves for batch policies only.
 

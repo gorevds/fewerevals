@@ -1,0 +1,23 @@
+# Changes
+
+## 2.0.0rc5
+
+- Release the library under MIT No Attribution (MIT-0). Add package metadata and a citation file.
+- Print a short summary or a comparison table on standard error. Standard output remains JSON.
+- Name the invalid option in error messages, for example `orders must be an integer of at least 1`. Name a missing optional package in `fewerevals rival`.
+- Require `input_price` and `output_price` together and say so.
+- Test minimax calendars, adaptive and static forecast plans and first looks against direct enumeration on short rows. Test the local panel over HTTP, including the token, host, origin, size and single live submission checks.
+- Run the tests on Linux, Windows and macOS with GitHub Actions.
+- Accept the ancillary files of manuscript version 13.0 in `benchmarks/verify_paper.py`. Appendix references follow that version.
+
+No decision rule, stopping calculation, report field or checkpoint format changed.
+
+## 2.0.0rc4
+
+- Retain fractional thresholds through fixed-sample comparisons.
+- Treat empty CSV measurements as unknown and reject invalid archives before dispatch.
+- Explain when to reconcile earlier requests after a checkpoint error. Require a single regular ledger file.
+
+## 2.0.0rc3
+
+- The edition pinned by the optional product comparison of the paper.

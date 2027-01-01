@@ -121,7 +121,7 @@ def parse():
             p.add_argument(
                 "--paper",
                 action="store_true",
-                help="Include the three discrete prefix rules from v12.2",
+                help="Include the three discrete prefix rules from the paper",
             )
         p.add_argument("--first-rate", type=float)
         p.add_argument(
@@ -394,7 +394,12 @@ def command(a):
         settings = (
             strict_json(a.settings.read_text(encoding="utf-8")) if a.settings else {}
         )
-        res = fn(load(a.file), **settings)
+        try:
+            res = fn(load(a.file), **settings)
+        except ModuleNotFoundError as exc:
+            raise ImportError(
+                f"{a.package} needs the optional package {exc.name}. See docs/rivals.md"
+            ) from exc
         if a.package == "optstop":
             selected, detail = res
             res = dict(selected=len(selected), diagnostics=detail)
@@ -493,6 +498,11 @@ def command(a):
             save(a.html, export_html(report))
         if a.junit:
             save(a.junit, junit(report))
+    # Keep standard output machine readable.
+    from .summary import summarize, table
+
+    text = table(report["comparison"]) if "comparison" in report else summarize(report)
+    print(text, file=sys.stderr)
     return {"PASS": 0, "FAIL": 1, "INCONCLUSIVE": 2}.get(report.get("decision"), 0)
 
 

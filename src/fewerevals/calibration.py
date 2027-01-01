@@ -1,6 +1,6 @@
 """Finite null distributions and order corrections for prefix audits.
 
-See Section 4 and Appendices L.7–8 of the v12.2 regression audit paper.
+See Section 4 and Appendices B.7–8 of the regression audit paper, version 13.0.
 Every calculation uses only eligible row designs and the predeclared level.
 """
 
@@ -114,7 +114,7 @@ def _harmonic(first, last):
 
 
 def marginal_level(m, beta, rule):
-    """A sufficient level for uniform, possibly dependent orders (L.7)."""
+    """A sufficient level for uniform, possibly dependent orders (B.7)."""
     _check_level(beta, rule)
     if type(m) is not int or m < 0:
         raise ValueError("Require a nonnegative integer count of eligible rows")
@@ -171,7 +171,7 @@ def _charges(design, m, level, calibrated):
 
 
 def grid_risks(design, m, level, rule):
-    """Exact worst risks for 1 through m heavy rows on a common design (L.8)."""
+    """Exact worst risks for 1 through m heavy rows on a common design (B.8)."""
     design, calibrated = _grid_args(design, m, level, rule)
     return tuple(
         Q(min(num, den), den) for num, den in _charges(design, m, level, calibrated)

@@ -106,7 +106,7 @@ def benchmark(
     if paper:
         rules = (*rules, *DISCRETE)
     if dependence == "marginal-grid":
-        # L.8 has no closed Simes grid. Keep this explicit in the results.
+        # The paper has no grid correction for closed Simes. Keep this explicit in the results.
         closed_dependence = "marginal"
     else:
         closed_dependence = dependence

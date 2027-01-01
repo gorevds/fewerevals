@@ -1,0 +1,21 @@
+cff-version: 1.2.0
+message: "If FewerEvals helps your work, please cite it. The license does not require this."
+title: FewerEvals
+type: software
+authors:
+  - family-names: Gorev
+    given-names: Dmitrii
+version: 2.0.0rc5
+date-released: 2027-01-01
+license: MIT-0
+repository-code: "https://github.com/gorevds/fewerevals"
+url: "https://fewerevals.gorev.space/"
+abstract: >-
+  Budgeted regression checks for AI model, prompt and agent updates. Given old grades
+  and a fixed bank of tasks, FewerEvals buys new grades until the selected decision
+  cannot change.
+keywords:
+  - AI evaluation
+  - regression testing
+  - sequential testing
+  - multiple testing
