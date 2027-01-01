@@ -18,6 +18,10 @@ FORMATS = (
 )
 
 
+class ProviderError(RuntimeError):
+    """A failed request. Its text never includes prompts, answers or keys."""
+
+
 def strict_json(text):
     def unique(pairs):
         obj = {}

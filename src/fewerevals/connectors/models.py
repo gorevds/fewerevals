@@ -9,6 +9,8 @@ import re
 from inspect import signature
 from urllib.parse import urlsplit
 
+from ..data import ProviderError
+
 _DEFAULTS = {
     "openai": ("https://api.openai.com/v1", "OPENAI_API_KEY"),
     "openai-compatible": (None, None),
@@ -81,17 +83,17 @@ def _post(endpoint, suffix, headers, body, timeout):
             )
             with conn.getresponse() as response:
                 if not 200 <= response.status < 300:
-                    raise RuntimeError(
+                    raise ProviderError(
                         f"model request failed with HTTP {response.status}"
                     )
                 declared = response.length
                 raw = response.read(_MAX_RESPONSE + 1)
                 if declared is not None and len(raw) != declared:
-                    raise RuntimeError("model response was incomplete or too large")
+                    raise ProviderError("model response was incomplete or too large")
         finally:
             conn.close()
         if len(raw) > _MAX_RESPONSE:
-            raise RuntimeError("model response exceeded 8 MiB")
+            raise ProviderError("model response exceeded 8 MiB")
         data = json.loads(raw.decode("utf-8"), object_pairs_hook=_unique)
     except (
         http.client.HTTPException,
@@ -100,9 +102,9 @@ def _post(endpoint, suffix, headers, body, timeout):
         RecursionError,
         OverflowError,
     ):
-        raise RuntimeError("model request failed or returned invalid JSON") from None
+        raise ProviderError("model request failed or returned invalid JSON") from None
     if not isinstance(data, dict) or data.get("error") is not None:
-        raise RuntimeError("model API returned an error or invalid response")
+        raise ProviderError("model API returned an error or invalid response")
     return data
 
 
@@ -271,7 +273,7 @@ def generate(
     try:
         return _parse(provider, data)
     except (KeyError, AttributeError, TypeError, ValueError):
-        raise RuntimeError("incomplete or invalid model response") from None
+        raise ProviderError("incomplete or invalid model response") from None
 
 
 def grade(prompt: str, *, expected, output: str, **kwargs) -> dict:
@@ -296,5 +298,5 @@ def grade(prompt: str, *, expected, output: str, **kwargs) -> dict:
     result = generate(evidence, **kwargs)
     verdict = result["text"].strip()
     if verdict not in {"0", "1"}:
-        raise RuntimeError("judge did not return a binary verdict")
+        raise ProviderError("judge did not return a binary verdict")
     return {**result, "score": int(verdict)}

@@ -40,6 +40,7 @@ A statistical rule can return `PASS` even though a task would fail on the full b
 | `eligible` | Attempts in tasks that could still reach the threshold |
 | `calls` | Candidate grades read, including archived ones |
 | `new_requests` | Evaluations started by this process. It is 0 for a replay |
+| `resent_requests` | Unconfirmed requests sent with `--resend` since the checkpoint was created. Each one may have been billed twice |
 | `rounds`, `waves` | Number of orders and the size of each one |
 | `first_rate` | Price of one grade in the first order. Later grades cost 1 |
 | `flat_units` | Price of the grades read at these rates |

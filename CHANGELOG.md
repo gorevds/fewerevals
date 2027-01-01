@@ -18,10 +18,11 @@
 - Describe every report field, task status and exit status in `docs/reports.md`. A test keeps the description complete.
 - Handle rows of 100 to 200 trials faster and with less memory. The pooled and calibrated rules are about four times as fast, adaptive planning twice. `one-look` no longer runs for minutes. Every score, cutoff and order is identical.
 - Skip blank lines in `fewerevals-csv` answers, which Python writes on Windows when a CSV file is opened without `newline=""`. Missing or duplicate records are still rejected.
+- Keep the grades already received when an order of a live run fails or is interrupted. One failed request used to discard the whole order, and the run could not continue. The report now names the cause, for example HTTP 429. `run --resend` sends only the requests without a grade, and `resent_requests` counts them. A termination signal stops a live run as cleanly as Ctrl-C.
 - Let the browser see why the local panel refused a request. On Windows the connection could be reset first.
 - Accept the ancillary files of manuscript version 13.0 in `benchmarks/verify_paper.py`. Appendix references follow that version.
 
-No decision rule, stopping calculation, report field or checkpoint format changed.
+No decision rule or stopping calculation changed. Reports gain the field `resent_requests`. Checkpoints of uninterrupted runs keep their format. Earlier versions reject a checkpoint that holds part of an order.
 
 ## 2.0.0rc4
 

@@ -1,7 +1,7 @@
 """One execution path for a fixed archive, an application callback and a provider."""
 
 from collections import defaultdict
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from contextlib import contextmanager
 from fractions import Fraction
 from hashlib import sha256
@@ -16,7 +16,7 @@ import tempfile
 import time
 
 from . import core, calendar, firstlook, planner, certificate
-from .data import bit, grade, index, strict_json
+from .data import ProviderError, bit, grade, index, strict_json
 
 RANK = core.PREFIX_RULES
 EXACT = ("guard", "dual", "full", "exact", "minimax", "adaptive", "static")
@@ -81,7 +81,8 @@ def _lock(path):
         p.mkdir()
     except FileExistsError:
         raise CheckpointError(
-            "Checkpoint is locked. Reconcile any pending requests before recovery."
+            "Checkpoint is locked. Reconcile any pending requests before recovery. "
+            f"If no other run uses it, remove the empty folder {p.name}."
         ) from None
     try:
         _check_checkpoint(path)
@@ -110,10 +111,16 @@ def _observation(answer):
 class _Journal:
     """Persist the enrollment hash and observations, never prompts or API responses."""
 
-    def __init__(self, path, digest, orders, case_map, fn, budget, workers):
+    def __init__(
+        self, path, digest, orders, case_map, fn, budget, workers, resend=False
+    ):
         self.path, self.digest, self.orders = path, digest, orders
         self.cases, self.fn, self.budget, self.workers = case_map, fn, budget, workers
         self.events = []
+        # Grades of an order that stopped early, and requests sent more than once.
+        self.received = {}
+        self.unconfirmed = set()
+        self.resent = 0
         self.current = 0
         self.consumed = 0
         self.rounds = 0
@@ -123,13 +130,16 @@ class _Journal:
             fields = {"digest", "orders", "events", "pending", "checksum"}
             if not isinstance(doc, dict) or not fields <= doc.keys():
                 raise ValueError("Not a FewerEvals checkpoint file")
-            if doc["digest"] != digest or doc["checksum"] != _digest(
-                [digest, doc["orders"], doc["events"], doc["pending"]]
-            ):
+            body = [digest, doc["orders"], doc["events"], doc["pending"]]
+            if "received" in doc:
+                body += [doc["received"], doc.get("resent")]
+            if doc["digest"] != digest or doc["checksum"] != _digest(body):
                 raise ValueError("Checkpoint, settings, or enrollment changed")
-            if doc["pending"]:
+            if doc["pending"] and not resend:
                 raise CheckpointError(
-                    "Unconfirmed submission. Check charges and results before starting a new audit."
+                    "Unconfirmed submission. Check charges and results before starting "
+                    f"a new audit. Requests without a grade: {len(doc['pending'])}. "
+                    "To send them again use --resend, or resend=True in Python."
                 )
             if set(doc["orders"]) != set(orders) or any(
                 sorted(doc["orders"][k]) != sorted(v) for k, v in orders.items()
@@ -140,27 +150,29 @@ class _Journal:
             for e in self.events:
                 for r in e:
                     _observation(r)
-        if budget is not None and sum(map(len, self.events)) > budget:
+            for r in doc.get("received", ()):
+                _observation(r)
+                self.received[r["task"], r["id"]] = r
+            self.unconfirmed = set(map(tuple, doc["pending"]))
+            self.resent = doc.get("resent", 0)
+        known = sum(map(len, self.events)) + len(self.received)
+        if budget is not None and known > budget:
             raise ValueError("Budget below prior purchases")
 
     def write(self, pending):
         if self.path:
             _check_checkpoint(self.path)
-            save(
-                self.path,
-                json.dumps(
-                    dict(
-                        digest=self.digest,
-                        orders=self.orders,
-                        events=self.events,
-                        pending=pending,
-                        checksum=_digest(
-                            [self.digest, self.orders, self.events, pending]
-                        ),
-                    ),
-                    allow_nan=False,
-                ),
+            doc = dict(
+                digest=self.digest,
+                orders=self.orders,
+                events=self.events,
+                pending=pending,
             )
+            # An uninterrupted run keeps the format of earlier versions.
+            if self.received or self.resent:
+                doc.update(received=list(self.received.values()), resent=self.resent)
+            doc["checksum"] = _digest(list(doc.values()))
+            save(self.path, json.dumps(doc, allow_nan=False))
 
     def one(self, k):
         row = self.cases[k]
@@ -187,6 +199,62 @@ class _Journal:
         result.setdefault("latency_ms", round(1000 * (time.monotonic() - start), 3))
         return result
 
+    def submit(self, keys):
+        """Fill self.received for one order. Stop after the first failure."""
+        if not self.received.keys() | self.unconfirmed <= set(keys):
+            raise ValueError("Inconsistent checkpoint wave")
+        todo = [k for k in keys if k not in self.received]
+        self.resent += len(self.unconfirmed)
+        self.unconfirmed = set()
+        # A crash leaves every request of this call unconfirmed.
+        self.write(todo)
+        failed, error = [], None
+
+        def keep(k, grade):
+            self.received[k] = dict(task=k[0], id=k[1], **grade)
+
+        if self.workers == 1:
+            for k in todo:
+                try:
+                    keep(k, self.one(k))
+                except BaseException as e:
+                    failed, error = [k], e
+                    break
+        else:
+            with ThreadPoolExecutor(self.workers) as pool:
+                jobs = {k: pool.submit(self.one, k) for k in todo}
+                try:
+                    for job in as_completed(jobs.values()):
+                        job.result()
+                except BaseException as e:
+                    error = e
+                    for job in jobs.values():
+                        job.cancel()
+            for k, job in jobs.items():
+                if job.cancelled():
+                    continue
+                if job.exception() is None:
+                    keep(k, job.result())
+                else:
+                    failed.append(k)
+        self.started += len(failed) + sum(k in self.received for k in todo)
+        if error is None:
+            return
+        # Requests that were never sent need no reconciliation.
+        self.write(failed)
+        if not isinstance(error, Exception):
+            raise error
+        cause = f" Cause: {error}." if isinstance(error, ProviderError) else ""
+        kept = (
+            f"The checkpoint keeps {len(self.received)} received grades of this order"
+            if self.path
+            else "Received grades of this order are lost without a checkpoint"
+        )
+        raise Deferred(
+            f"Missing or invalid grade for {len(failed)} of {len(keys)} requests.{cause} "
+            f"Verify the provider and its charges. {kept}"
+        ) from None
+
     def ask(self, keys):
         keys = list(keys)
         if not keys or len(set(keys)) != len(keys):
@@ -198,19 +266,9 @@ class _Journal:
             if [(r["task"], r["id"]) for r in batch] != keys:
                 raise ValueError("Inconsistent checkpoint wave")
         else:
-            self.write(keys)
-            self.started += len(keys)
-            try:
-                if self.workers == 1:
-                    results = [self.one(k) for k in keys]
-                else:
-                    with ThreadPoolExecutor(self.workers) as pool:
-                        results = list(pool.map(self.one, keys))
-            except Exception:
-                raise Deferred(
-                    "Missing or invalid grade. Verify provider and reconcile the pending batch."
-                ) from None
-            batch = [dict(task=k[0], id=k[1], **r) for k, r in zip(keys, results)]
+            self.submit(keys)
+            batch = [self.received[k] for k in keys]
+            self.received = {}
             self.events.append(batch)
             self.write([])
         self.current += 1
@@ -232,6 +290,7 @@ def run(
     workers=1,
     max_calls=None,
     checkpoint=None,
+    resend=False,
     version=None,
     forecast="beta",
     first_rate=1.0,
@@ -369,7 +428,9 @@ def run(
     for v in perm.values():
         rng.shuffle(v)
     with _lock(checkpoint):
-        log = _Journal(checkpoint, digest, perm, table, candidate, max_calls, workers)
+        log = _Journal(
+            checkpoint, digest, perm, table, candidate, max_calls, workers, resend
+        )
         specs = {
             t: core.Row(tuple(log.orders[t]), v.failures) for t, v in specs.items()
         }
@@ -437,7 +498,7 @@ def run(
                     mode,
                     price,
                 )
-            if log.current != len(log.events):
+            if log.current != len(log.events) or log.received:
                 raise ValueError("Unused checkpoint grades")
         except Deferred as e:
             reason = str(e)
@@ -700,6 +761,7 @@ def _report(log, state, specs, roster, details, reason, settings, rate, ip, op, 
         latency_sum_ms=latency,
         calls=calls,
         new_requests=log.started if log.fn else 0,
+        resent_requests=log.resent if log.fn else 0,
         flat_census=rate * sum(len(z.slots) for z in specs.values()),
         rounds=len(events),
         waves=list(map(len, events)),

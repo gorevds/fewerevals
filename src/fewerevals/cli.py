@@ -1,6 +1,7 @@
 """Find AI regressions with few new grades. Only `run --live`, `fetch`, `publish --upload` and a live panel use the network."""
 
 import argparse
+from contextlib import contextmanager
 from fractions import Fraction
 from importlib import import_module
 from importlib.util import find_spec
@@ -9,7 +10,9 @@ from inspect import signature
 from pathlib import Path
 import json
 import shutil
+import signal
 import sys
+from threading import current_thread, main_thread
 from . import __version__, load, pair, demo, run
 from .core import DEPENDENCE
 from .runtime import (
@@ -120,6 +123,13 @@ def parse():
             )
             p.add_argument(
                 "--checkpoint", type=Path, help="Ledger for resuming a live run"
+            )
+            p.add_argument(
+                "--resend",
+                action="store_true",
+                default=None,
+                help="Send requests again that failed or were interrupted. "
+                "Check their charges first",
             )
             p.add_argument(
                 "--rule",
@@ -454,6 +464,19 @@ def execute(settings, *, live=False):
         ) from exc
 
 
+@contextmanager
+def _graceful_stop(live):
+    """Treat a termination request like Ctrl-C, so received grades are saved."""
+    if not live or current_thread() is not main_thread():
+        yield
+        return
+    previous = signal.signal(signal.SIGTERM, signal.default_int_handler)
+    try:
+        yield
+    finally:
+        signal.signal(signal.SIGTERM, previous)
+
+
 def publish(platform, report, project, run_name, upload):
     if platform != "inspect" and not upload:
         raise ValueError("Specify --upload to send aggregate counts")
@@ -589,7 +612,8 @@ def command(a):
             [a.config, cfg.get("file"), cfg.get("new"), cfg.get("promptfoo")],
             outputs + [cfg.get("checkpoint")],
         )
-        report = execute(cfg, live=a.live)
+        with _graceful_stop(a.live):
+            report = execute(cfg, live=a.live)
     else:
         if not a.file and (a.new or a.action == "compare"):
             raise ValueError("Provide input data")
@@ -637,7 +661,10 @@ def command(a):
 def main(argv=None):
     try:
         return command(parse().parse_args(argv)) or 0
-    except (KeyboardInterrupt, BrokenPipeError):
+    except BrokenPipeError:
+        return 2
+    except KeyboardInterrupt:
+        print("FewerEvals interrupted.", file=sys.stderr)
         return 2
     except Exception as e:
         msg = (
