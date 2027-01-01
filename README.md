@@ -57,6 +57,10 @@ fewerevals run --config evals/fewerevals.json
 
 To add the check to another repository after building the wheel, run `python3 /path/to/fewerevals/start.py init evals --ci` **from its root**. This creates a workflow, a vendored wheel, sample data and local settings. Replace sample data before relying on the check. Generation creates files locally. The workflow runs only if you choose to add it to your repository and trigger it. Its example uses archived grades. The workflow uploads task-level artifacts to the repository's Actions storage. Review access and retention before enabling it. For another CI system use `fewerevals run` and collect its JUnit report. Exit codes are 0 for PASS, 1 for FAIL, 2 for an inconclusive result, invalid input or infrastructure error. Diagnostic reports without a decision use 0 for successful execution.
 
+## Plan before paying
+
+With old results alone, `fewerevals plan old.csv --drop 9` forecasts the grades and orders each rule would need. It also shows how often chance would list a task if no success rate changed. Use it to choose `--drop`. See [the planning guide](docs/planning.md).
+
 ## Existing evaluations
 
 Combined CSV, JSON arrays and JSON Lines use `task,id,old,candidate`. Use unique, stable string IDs per task and integer grades 0 or 1. Optional columns include `input`, `expected`, `cost`, `latency_ms`, `input_tokens` and `output_tokens`. Leave an unknown measurement blank in CSV. Two exports can instead each contain a `score`. Matching uses task and ID, verifies available inputs and references and refuses missing or duplicate matches. Check the original roster and grader version separately. Two incomplete exports may share an omission.

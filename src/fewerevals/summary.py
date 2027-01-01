@@ -94,11 +94,51 @@ def table(comparison):
         )
         for r in comparison
     ]
+    return _columns(head, rows, left=2)
+
+
+def _columns(head, rows, left):
     width = [max(len(x[i]) for x in (head, *rows)) for i in range(len(head))]
     return "\n".join(
         "  ".join(
-            x.ljust(w) if i < 2 else x.rjust(w)
+            x.ljust(w) if i < left else x.rjust(w)
             for i, (x, w) in enumerate(zip(row, width))
         ).rstrip()
         for row in (head, *rows)
     )
+
+
+def outlook(forecast):
+    """Expected work if nothing changed, and how often noise alone is listed."""
+    # A discount applies to the first order only, so it changes the saving.
+    priced = forecast["first_rate"] != 1
+    key = "flat_saving" if priced else "saving"
+    saved = "price saved" if priced else "saved"
+    head = ("rule", "grades", "range", saved, "orders", "may miss a loss")
+    rows = [
+        (
+            r["rule"],
+            f"{r['mean_calls']:,.0f}",
+            f"{r['lowest_calls']:,}-{r['highest_calls']:,}",
+            "" if r[key] is None else f"{r[key]:.0%}",
+            f"{r['mean_orders']:.1f}",
+            "yes" if r["may_omit"] else "no",
+        )
+        for r in forecast["forecast"]
+    ]
+    drop, quiet = forecast["drop"], forecast["quiet_drop"]
+    lines = [
+        f"{_count(forecast['tasks'], 'task')}, {_count(forecast['eligible'], 'eligible grade')}. "
+        "Forecast for unchanged success rates:",
+        _columns(head, rows, left=1),
+        f"At drop {drop} chance alone lists a task in {_percent(forecast['false_alarm'])} of audits.",
+    ]
+    if quiet and quiet > drop:
+        lines.append(
+            f"Drop {quiet} is the smallest that keeps this within {forecast['target']:.0%}."
+        )
+    return "\n".join(lines)
+
+
+def _percent(p):
+    return "under 0.1%" if 0 < p < 0.001 else f"{p:.1%}"

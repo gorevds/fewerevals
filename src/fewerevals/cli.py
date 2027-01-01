@@ -152,6 +152,69 @@ def parse():
                 metavar="DRAWS",
                 help="Add an interval for the mean change from this many draws of tasks",
             )
+    ahead = commands.add_parser(
+        "plan",
+        help="Forecast grades and false alarms from old results only",
+        description="Forecast grades and false alarms from old results only. "
+        "Simulated audits assume that no success rate changed.",
+    )
+    ahead.add_argument("file", type=Path, help="Old results")
+    ahead.add_argument("--format", choices=FORMATS, default="auto", help="Input format")
+    ahead.add_argument("--score-key", help="Name of the score in a platform export")
+    ahead.add_argument(
+        "--drop",
+        type=int,
+        default=1,
+        help="Lost successes that make a task a regression (default 1)",
+    )
+    ahead.add_argument(
+        "--mode",
+        choices=("paired", "repeated"),
+        default="repeated",
+        help="repeated compares success counts (default). "
+        "paired counts previous successes that now fail",
+    )
+    ahead.add_argument(
+        "--rule",
+        action="append",
+        dest="rules",
+        choices=EXACT + ("one-look",) + RANK[1:],
+        metavar="RULE",
+        help="Rule to include. Repeat the option for several rules",
+    )
+    ahead.add_argument(
+        "--orders", type=int, default=3, help="Most batches to request (default 3)"
+    )
+    ahead.add_argument(
+        "--beta",
+        default="0.01",
+        help="Error allowance of the statistical rules (default 0.01)",
+    )
+    ahead.add_argument(
+        "--dependence",
+        choices=DEPENDENCE,
+        default="independent",
+        help="How the random orders of different tasks are related",
+    )
+    ahead.add_argument(
+        "--first-rate",
+        type=float,
+        default=1.0,
+        help="Price of a grade in the first order (default 1)",
+    )
+    ahead.add_argument(
+        "--repeats", type=int, default=20, help="Simulated audits (default 20)"
+    )
+    ahead.add_argument("--seed", type=int, default=7, help="First seed (default 7)")
+    ahead.add_argument(
+        "--target",
+        type=float,
+        default=0.05,
+        help="Largest acceptable chance of a false alarm (default 0.05)",
+    )
+    ahead.add_argument(
+        "-o", "--output", type=Path, help="Save the JSON forecast instead of printing"
+    )
     ui = commands.add_parser("ui", help="Local interactive comparison")
     ui.add_argument("--no-browser", action="store_true", help="Print the address only")
     ui.add_argument("--config", type=Path, help="Settings shown in the panel")
@@ -503,6 +566,23 @@ def command(a):
         ):
             print(pkg, "available" if find_spec(pkg) else "optional, absent")
         print("promptfoo", shutil.which("promptfoo") or "optional, absent")
+        return 0
+    if a.action == "plan":
+        from .preview import plan
+        from .summary import outlook
+
+        _paths([a.file], [a.output])
+        skip = ("action", "file", "format", "score_key", "output")
+        res = plan(
+            load(a.file, a.format, score_key=a.score_key),
+            **{k: v for k, v in vars(a).items() if k not in skip},
+        )
+        data = json.dumps(res, indent=2, allow_nan=False)
+        if a.output:
+            save(a.output, data + "\n")
+        else:
+            print(data)
+        print(outlook(res), file=sys.stderr)
         return 0
     if a.action == "sensitivity":
         from .summary import spread

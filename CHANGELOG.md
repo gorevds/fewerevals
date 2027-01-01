@@ -1,5 +1,9 @@
 # Changes
 
+## Unreleased
+
+- Add `fewerevals plan` and `fewerevals.plan`. They forecast grades, orders and price from old results only, and show how often chance alone would list a task at the chosen `--drop`.
+
 ## 2.0.0rc5
 
 - Release the library under MIT No Attribution (MIT-0). Add package metadata and a citation file.
