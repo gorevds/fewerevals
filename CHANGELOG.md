@@ -3,7 +3,7 @@
 ## 2.0.0rc5
 
 - Release the library under MIT No Attribution (MIT-0). Add package metadata and a citation file.
-- Print a short summary or a comparison table on standard error. Standard output remains JSON.
+- Print a short summary or a comparison table on standard error, also for `sensitivity`. Standard output remains JSON.
 - Name the invalid option in error messages, for example `orders must be an integer of at least 1`. Name a missing optional package in `fewerevals rival`.
 - Require `input_price` and `output_price` together and say so.
 - Test minimax calendars, adaptive and static forecast plans and first looks against direct enumeration on short rows. Test the local panel over HTTP, including the token, host, origin, size and single live submission checks.

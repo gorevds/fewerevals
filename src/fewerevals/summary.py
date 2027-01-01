@@ -68,6 +68,18 @@ def _paired(report):
     return "\n".join(lines)
 
 
+def spread(report):
+    """Describe how the cost of one rule varies with the order of the trials."""
+    n = report["repeats"]
+    return (
+        f"{report['rule']} over {_count(n, 'random order')} of the saved grades:\n"
+        f"Flat cost {report['mean']:,.1f} on average, {report['minimum']:,.1f} to "
+        f"{report['maximum']:,.1f}. One full order costs {report['census']:,.1f}.\n"
+        f"Cheaper than the full order in {report['cheaper']:,}, more expensive in "
+        f"{report['more_expensive']:,}. A loss was missed in {report['missed_orders']:,}."
+    )
+
+
 def table(comparison):
     """Compare rules on one matched order. Savings refer to the first row."""
     head = ("rule", "decision", "grades", "orders", "flat cost", "missed")

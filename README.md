@@ -128,7 +128,7 @@ The [offline checker](docs/paper-checks.md) compares the product against the pap
 
 ## New in this candidate
 
-The library now has an open license. `run`, `compare`, `demo` and `benchmark` print a short summary or a table on standard error, while standard output remains JSON. An invalid option is named in the error message. Continuous integration runs the tests on Linux, Windows and macOS. The calendars, forecast plans and first looks are tested against direct enumeration on short rows, and the local panel is tested over HTTP. Rows of 100 to 200 trials are planned two to four times as fast. No decision rule changed since rc4. See the [change log](CHANGELOG.md).
+The library now has an open license. `run`, `compare`, `demo`, `benchmark` and `sensitivity` print a short summary or a table on standard error, while standard output remains JSON. An invalid option is named in the error message. Continuous integration runs the tests on Linux, Windows and macOS. The calendars, forecast plans and first looks are tested against direct enumeration on short rows, and the local panel is tested over HTTP. Rows of 100 to 200 trials are planned two to four times as fast. No decision rule changed since rc4. See the [change log](CHANGELOG.md).
 
 ## License and citation
 

@@ -505,15 +505,14 @@ def command(a):
         print("promptfoo", shutil.which("promptfoo") or "optional, absent")
         return 0
     if a.action == "sensitivity":
-        print(
-            json.dumps(
-                sensitivity(
-                    load(a.file),
-                    **{k: v for k, v in vars(a).items() if k not in ("action", "file")},
-                ),
-                indent=2,
-            )
+        from .summary import spread
+
+        report = sensitivity(
+            load(a.file),
+            **{k: v for k, v in vars(a).items() if k not in ("action", "file")},
         )
+        print(json.dumps(report, indent=2))
+        print(spread(report), file=sys.stderr)
         return 0
     if a.action == "rival":
         fn = import_module(".connectors." + a.package, __package__).evaluate

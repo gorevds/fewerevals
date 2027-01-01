@@ -4,7 +4,7 @@ The Python core runs without network access or mandatory third-party packages. C
 
 | Component | Check | Limit |
 |---|---|---|
-| Core, runtime and CLI | 351 passed in the base environment. The 11 optional tests were skipped there. Continuous integration runs all of them except the Promptfoo evaluation with the real packages on Python 3.12. | Finite checks, without a new proof of statistical validity |
+| Core, runtime and CLI | 352 passed in the base environment. The 11 optional tests were skipped there. Continuous integration runs all of them except the Promptfoo evaluation with the real packages on Python 3.12. | Finite checks, without a new proof of statistical validity |
 | Calendars, forecast plans and first looks | Direct enumeration of every calendar for rows of up to 8 grades and every adaptive or static plan for rows of up to 5 grades. The faster planner matched the rc4 planner on 1.45 million batch choices. The faster score, boundary and first-look code matched the previous version on 771,710 scores, 2,050 boundary distributions and 3,559 cost tables. | Short rows and a few prices only |
 | Local panel | HTTP requests for the token, host, origin, content type, size and single live submission rules | Headless Chromium opened the demo on a desktop and a phone viewport and ran the panel without script errors or external requests. This is not part of continuous integration. |
 | [Paper v13.0](paper-checks.md) | 39,696 batch replays against the serial reference, including three banks, with list, prefix, effective level, request and certificate checks | Generated orders from archived totals differ from the original response sequences. |

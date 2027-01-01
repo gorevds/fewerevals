@@ -1,6 +1,7 @@
 """Every command and option must explain itself."""
 
 import argparse
+import json
 
 import pytest
 
@@ -31,6 +32,28 @@ def test_every_option_is_explained(name, capsys):
         cli.parse().parse_args([name, "--help"])
     assert stop.value.code == 0
     assert capsys.readouterr().out.startswith("usage: fewerevals " + name)
+
+
+def test_sensitivity_reports_the_spread_of_costs(tmp_path, capsys):
+    path = tmp_path / "grades.csv"
+    path.write_text(
+        "task,id,old,candidate\n"
+        + "".join(
+            f"{t},{i},1,{int(t == 'a' or i > 4)}\n" for t in "ab" for i in range(9)
+        )
+    )
+    args = ["sensitivity", str(path), "--drop", "3", "--repeats", "6"]
+    assert cli.main(args) == 0
+    shown = capsys.readouterr()
+    report = json.loads(shown.out)
+    first, cost, count = shown.err.splitlines()
+    assert first == "adaptive over 6 random orders of the saved grades:"
+    assert cost.startswith(f"Flat cost {report['mean']:,.1f} on average, ")
+    assert cost.endswith("One full order costs 18.0.")
+    assert count == (
+        f"Cheaper than the full order in {report['cheaper']}, more expensive in "
+        f"{report['more_expensive']}. A loss was missed in 0."
+    )
 
 
 def test_hidden_options_still_give_a_reason(capsys):
