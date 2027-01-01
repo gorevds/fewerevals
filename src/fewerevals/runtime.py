@@ -16,7 +16,7 @@ import tempfile
 import time
 
 from . import core, calendar, firstlook, planner, certificate
-from .data import bit, index, strict_json
+from .data import bit, grade, index, strict_json
 
 RANK = core.PREFIX_RULES
 EXACT = ("guard", "dual", "full", "exact", "minimax", "adaptive", "static")
@@ -320,9 +320,9 @@ def run(
     table = index(cases)
     roster = defaultdict(dict)
     for (name, slot), v in table.items():
-        roster[name][slot] = bit(v.get("old"))
+        roster[name][slot] = grade(v, "old")
         if candidate is None:
-            _observation(dict(v, score=v.get("candidate")))
+            _observation(dict(v, score=grade(v, "candidate")))
     settings = dict(
         api=2,
         rule=rule,

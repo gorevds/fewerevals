@@ -2,7 +2,7 @@
 
 from collections import defaultdict, Counter
 import json
-from .data import index, bit, strict_json
+from .data import bit, grade, index, strict_json
 from .core import DEPENDENCE, DISCRETE
 from .runtime import run, EXACT, RANK
 from .metrics import compare
@@ -67,8 +67,8 @@ def model_callback(model, *, grader="exact", judge=None):
 def analyze(cases, **options):
     a, b = defaultdict(list), defaultdict(list)
     for (name, _), row in index(cases).items():
-        a[name].append(bit(row.get("old")))
-        b[name].append(bit(row.get("candidate")))
+        a[name].append(grade(row, "old"))
+        b[name].append(grade(row, "candidate"))
     return compare(a, b, **options)
 
 
@@ -261,8 +261,8 @@ def sensitivity(
     # Calculate the reference separately from all stopping logic.
     rows = defaultdict(list)
     for r in bank:
-        bit(r.get("old"))
-        bit(r.get("candidate"))
+        grade(r, "old")
+        grade(r, "candidate")
         rows[r["task"]].append(r)
     truth = set()
     losses = {}

@@ -347,5 +347,36 @@ def test_reliagate_record_needs_a_task(tmp_path):
 
 @pytest.mark.parametrize("check", [analyze, benchmark, sensitivity])
 def test_missing_grades_are_reported_as_grades(check):
-    with pytest.raises(ValueError, match="grade must be integer"):
+    with pytest.raises(ValueError, match="Task a, id 1: old is missing"):
         check([dict(task="a", id="1", score=1)])
+
+
+@pytest.mark.parametrize(
+    "lines, message",
+    [
+        (["a,1,1,1", "a,2,1"], "CSV line 3 does not have 4 columns"),
+        (["a,1,1,1", 'a,"2,1,0'], "CSV line 3: unexpected end of data"),
+        (["a,1,1,1", "a,2,1,yes"], "Task a, id 2: candidate must be 0 or 1"),
+        (["a,1,1,1", "a,2,1,"], "Task a, id 2: candidate is missing"),
+        (["a,1,1,1", "a,2,1.0,1"], "Task a, id 2: old must be 0 or 1"),
+        (["a,1,1,1", "a,1,1,1"], "Duplicate (task,id) pair: a, 1"),
+    ],
+)
+def test_csv_errors_name_the_place(tmp_path, capsys, lines, message):
+    path = tmp_path / "cases.csv"
+    path.write_text("\n".join(["task,id,old,candidate", *lines]) + "\n")
+    assert main(["run", str(path)]) == 2
+    assert message in capsys.readouterr().err
+
+
+def test_csv_header_and_measurements(tmp_path):
+    path = tmp_path / "cases.csv"
+    path.write_text("task;id;old;candidate\na;1;1;1\n")
+    with pytest.raises(ValueError, match="no column task"):
+        load(path)
+    path.write_text("id,score\n1,1\n")
+    assert load(path, task="a")[0]["task"] == "a"
+    path.write_text("task,id,old,cost\na,1,1,secret answer\n")
+    with pytest.raises(ValueError) as error:
+        load(path)
+    assert str(error.value) == "CSV line 2: cost is not a number"

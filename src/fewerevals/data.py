@@ -41,6 +41,15 @@ def bit(v):
     return v
 
 
+def grade(row, field):
+    """Read one grade. An error names the case but never shows its content."""
+    value = row.get(field)
+    if type(value) is int and value in (0, 1):
+        return value
+    problem = "is missing" if value in (None, "") else "must be 0 or 1"
+    raise ValueError(f"Task {row['task']}, id {row['id']}: {field} {problem}")
+
+
 def key(row):
     if not isinstance(row, dict):
         raise ValueError("Expected objects with task and id")
@@ -57,7 +66,7 @@ def index(rows):
     for row in rows:
         k = key(row)
         if k in out:
-            raise ValueError("Duplicate (task,id) pair")
+            raise ValueError(f"Duplicate (task,id) pair: {k[0]}, {k[1]}")
         out[k] = dict(row)
     if not out:
         raise ValueError("Empty evaluation")
@@ -80,7 +89,7 @@ def pair(old_records, new_records):
             ):
                 raise ValueError(f"{col} changed for a matched ID")
         r = {c: a[c] for c in ("task", "id", "input", "expected") if c in a}
-        r.update(old=bit(a.get("score")), candidate=bit(b.get("score")))
+        r.update(old=grade(a, "score"), candidate=grade(b, "score"))
         r.update(
             {
                 col: b[col]
@@ -90,6 +99,44 @@ def pair(old_records, new_records):
         )
         result.append(r)
     return result
+
+
+def _csv(stream, score_key, required):
+    reader = csv.DictReader(stream, strict=True)
+    try:
+        names = reader.fieldnames
+        if not names or len(set(names)) != len(names):
+            raise ValueError("Missing or repeated CSV headers")
+        for name in required:
+            if name not in names:
+                raise ValueError(
+                    f"The CSV header has no column {name}. Separate columns with commas"
+                )
+        rows = []
+        for row in reader:
+            line = f"CSV line {reader.reader.line_num}"
+            if None in row or None in row.values():
+                raise ValueError(f"{line} does not have {len(names)} columns")
+            for c in ("old", "candidate", "score", score_key):
+                if c in row and row[c] in ("0", "1"):
+                    row[c] = int(row[c])
+            for c, number in (
+                ("cost", float),
+                ("latency_ms", float),
+                ("input_tokens", int),
+                ("output_tokens", int),
+            ):
+                if row.get(c) == "":
+                    del row[c]
+                elif c in row:
+                    try:
+                        row[c] = number(row[c])
+                    except ValueError:
+                        raise ValueError(f"{line}: {c} is not a number") from None
+            rows.append(row)
+    except csv.Error as exc:
+        raise ValueError(f"CSV line {reader.reader.line_num}: {exc}") from exc
+    return rows
 
 
 def load(path, format="auto", *, score_key=None, task=None):
@@ -108,28 +155,7 @@ def load(path, format="auto", *, score_key=None, task=None):
         )
     with path.open(encoding="utf-8-sig", newline="") as f:
         if format == "csv":
-            reader = csv.DictReader(f, strict=True)
-            if not reader.fieldnames or len(set(reader.fieldnames)) != len(
-                reader.fieldnames
-            ):
-                raise ValueError("Missing or repeated CSV headers")
-            rows = list(reader)
-            for row in rows:
-                if None in row or None in row.values():
-                    raise ValueError("Inconsistent CSV width")
-                for c in ("old", "candidate", "score", score_key):
-                    if c in row and row[c] in ("0", "1"):
-                        row[c] = int(row[c])
-                for c, t in (
-                    ("cost", float),
-                    ("latency_ms", float),
-                    ("input_tokens", int),
-                    ("output_tokens", int),
-                ):
-                    if row.get(c) == "":
-                        del row[c]
-                    elif c in row:
-                        row[c] = t(row[c])
+            rows = _csv(f, score_key, ("id",) if task is not None else ("task", "id"))
         elif format == "json":
             rows = strict_json(f.read())
         else:
