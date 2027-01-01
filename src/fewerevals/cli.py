@@ -1,4 +1,4 @@
-"""FewerEvals command line. Local runs never submit network requests."""
+"""Find AI regressions with few new grades. Only `run --live`, `fetch`, `publish --upload` and a live panel use the network."""
 
 import argparse
 from fractions import Fraction
@@ -24,21 +24,144 @@ from .runtime import (
 from .data import FORMATS, strict_json
 from .evaluate import model_callback, analyze, benchmark, sensitivity
 
+COMMANDS = {
+    "run": "Find regressions with few new grades",
+    "compare": "Compare two complete result sets",
+    "demo": "Compare the rules on synthetic grades",
+    "benchmark": "Compare the rules on your saved grades",
+}
+
 
 def parse():
     cli = argparse.ArgumentParser(prog="fewerevals", description=__doc__)
     cli.add_argument("--version", action="version", version=__version__)
     commands = cli.add_subparsers(dest="action")
+    for cmd, text in COMMANDS.items():
+        p = commands.add_parser(cmd, help=text, description=text + ".")
+        # A fixed-sample comparison rejects these options, so its help omits them.
+        audit = argparse.SUPPRESS if cmd == "compare" else None
+        p.add_argument(
+            "file", nargs="?", type=Path, help="Case bank, or the old results"
+        )
+        p.add_argument(
+            "--new", type=Path, help="Candidate export with matching task IDs"
+        )
+        p.add_argument("--format", choices=FORMATS, default="auto", help="Input format")
+        p.add_argument("--score-key", help="Name of the score in a platform export")
+        p.add_argument(
+            "-o", "--output", type=Path, help="Save the JSON report instead of printing"
+        )
+        p.add_argument("--html", type=Path, help="Save a readable page")
+        p.add_argument("--junit", type=Path, help="Save a JUnit file for CI")
+        p.add_argument(
+            "--seed",
+            type=int,
+            help="Repeatable order for a replay of saved grades"
+            if audit is None
+            else "Seed of the bootstrap intervals (default 0)",
+        )
+        p.add_argument(
+            "--drop",
+            type=int,
+            help=audit or "Lost successes that make a task a regression (default 1)",
+        )
+        p.add_argument(
+            "--mode",
+            choices=("paired", "repeated"),
+            help=audit
+            or "repeated compares success counts (default). "
+            "paired counts previous successes that now fail",
+        )
+        p.add_argument(
+            "--beta",
+            help="Error allowance of a statistical rule, such as 1/100"
+            if audit is None
+            else "Significance level (default 0.05)",
+        )
+        if cmd != "compare":
+            p.add_argument(
+                "--dependence",
+                choices=DEPENDENCE,
+                help="How the random orders of different tasks are related",
+            )
+        if cmd in ("demo", "benchmark"):
+            p.add_argument(
+                "--paper",
+                action="store_true",
+                help="Include the three discrete prefix rules from the paper",
+            )
+        p.add_argument(
+            "--first-rate",
+            type=float,
+            help=audit
+            or "Price of a grade in the first order, such as 0.5 (default 1)",
+        )
+        p.add_argument(
+            "--orders",
+            type=int,
+            help=audit
+            or "Most batches to request (default 3). Only for minimax, adaptive, "
+            "static, dual, guard and one-look",
+        )
+        p.add_argument(
+            "--input-price", type=float, help=audit or "Price per million input tokens"
+        )
+        p.add_argument(
+            "--output-price",
+            type=float,
+            help=audit or "Price per million output tokens",
+        )
+        if cmd == "run":
+            p.add_argument("--config", type=Path, help="JSON file with these settings")
+            p.add_argument(
+                "--live",
+                action="store_true",
+                help="Call the configured model. Without it only saved grades are read",
+            )
+            p.add_argument(
+                "--checkpoint", type=Path, help="Ledger for resuming a live run"
+            )
+            p.add_argument(
+                "--rule",
+                choices=RULES,
+                metavar="RULE",
+                help="Decision rule (default adaptive). Exact: "
+                + ", ".join(EXACT)
+                + ". May omit a loss: "
+                + ", ".join(("one-look",) + RANK[1:])
+                + ". Sequential monitors: "
+                + ", ".join(SEQUENTIAL),
+            )
+            p.add_argument(
+                "--max-calls", type=int, help="Stop before exceeding this many cases"
+            )
+            p.add_argument("--workers", type=int, help="Parallel calls (default 1)")
+            p.add_argument(
+                "--width",
+                type=int,
+                help="Most grades per task in one order of a prefix rule",
+            )
+        if cmd == "compare":
+            p.add_argument(
+                "-k", type=int, default=1, help="Attempts for pass@k (default 1)"
+            )
     ui = commands.add_parser("ui", help="Local interactive comparison")
-    ui.add_argument("--no-browser", action="store_true")
-    ui.add_argument("--config", type=Path)
+    ui.add_argument("--no-browser", action="store_true", help="Print the address only")
+    ui.add_argument("--config", type=Path, help="Settings shown in the panel")
     ui.add_argument(
         "--live", action="store_true", help="Enable a configured provider button"
     )
     init = commands.add_parser("init", help="Create a runnable evaluation project")
-    init.add_argument("folder", nargs="?", type=Path, default=Path("evals"))
+    init.add_argument(
+        "folder",
+        nargs="?",
+        type=Path,
+        default=Path("evals"),
+        help="New folder (default evals)",
+    )
     init.add_argument(
         "--provider",
+        help="Model service for live runs (default ollama)",
         choices=[
             "ollama",
             "openai",
@@ -49,8 +172,8 @@ def parse():
         ],
         default="ollama",
     )
-    init.add_argument("--model")
-    init.add_argument("--base-url")
+    init.add_argument("--model", help="Model name for live runs")
+    init.add_argument("--base-url", help="Address of a compatible API")
     init.add_argument(
         "--ci", action="store_true", help="Add a local GitHub Actions workflow"
     )
@@ -58,27 +181,56 @@ def parse():
     check = commands.add_parser(
         "sensitivity", help="Repeat archived comparisons in matched orders"
     )
-    check.add_argument("file", type=Path)
+    check.add_argument("file", type=Path, help="Saved grades of both versions")
     check.add_argument(
         "--rule",
+        help="Decision rule (default adaptive)",
         choices=EXACT + RANK[1:] + ("one-look",),
         default="adaptive",
     )
-    check.add_argument("--mode", choices=("paired", "repeated"), default="repeated")
-    check.add_argument("--orders", type=int, default=3)
-    check.add_argument("--drop", type=int, default=1)
-    check.add_argument("--repeats", type=int, default=20)
-    check.add_argument("--seed", type=int, default=7)
-    check.add_argument("--first-rate", type=float, default=1)
-    check.add_argument("--beta")
-    check.add_argument("--dependence", choices=DEPENDENCE, default="independent")
+    check.add_argument(
+        "--mode",
+        choices=("paired", "repeated"),
+        default="repeated",
+        help="repeated compares success counts, paired counts previous successes that now fail",
+    )
+    check.add_argument(
+        "--orders", type=int, default=3, help="Most batches to request (default 3)"
+    )
+    check.add_argument(
+        "--drop",
+        type=int,
+        default=1,
+        help="Lost successes that make a task a regression (default 1)",
+    )
+    check.add_argument(
+        "--repeats", type=int, default=20, help="Number of random orders (default 20)"
+    )
+    check.add_argument("--seed", type=int, default=7, help="First seed (default 7)")
+    check.add_argument(
+        "--first-rate",
+        type=float,
+        default=1,
+        help="Price of a grade in the first order (default 1)",
+    )
+    check.add_argument(
+        "--beta", help="Error allowance of a statistical rule, such as 1/100"
+    )
+    check.add_argument(
+        "--dependence",
+        choices=DEPENDENCE,
+        default="independent",
+        help="How the random orders of different tasks are related",
+    )
     native = commands.add_parser(
         "rival", help="Run an optional native package on matched trials"
     )
     native.add_argument(
-        "package", choices=["reliagate", "agentassay", "pinbench", "optstop"]
+        "package",
+        help="Package to run",
+        choices=["reliagate", "agentassay", "pinbench", "optstop"],
     )
-    native.add_argument("file", type=Path)
+    native.add_argument("file", type=Path, help="Saved grades of both versions")
     native.add_argument(
         "--settings",
         type=Path,
@@ -87,60 +239,27 @@ def parse():
     pull = commands.add_parser(
         "fetch", help="Read a hosted experiment with the installed SDK"
     )
-    pull.add_argument("platform", choices=["langsmith", "braintrust"])
-    pull.add_argument("project")
-    pull.add_argument("--run-name")
-    pull.add_argument("--score-key", required=True)
-    pull.add_argument("--output", type=Path, required=True)
+    pull.add_argument(
+        "platform", choices=["langsmith", "braintrust"], help="Source of the experiment"
+    )
+    pull.add_argument("project", help="Experiment or project name")
+    pull.add_argument("--run-name", help="Experiment name, required for Braintrust")
+    pull.add_argument("--score-key", required=True, help="Name of the score to read")
+    pull.add_argument("--output", type=Path, required=True, help="New JSON file")
     pub = commands.add_parser(
         "publish", help="Publish aggregate counts only, or save an Inspect log"
     )
-    pub.add_argument("platform", choices=["inspect", "langsmith", "braintrust"])
-    pub.add_argument("report", type=Path)
-    pub.add_argument("--project", required=True)
-    pub.add_argument("--run-name", required=True)
-    pub.add_argument("--upload", action="store_true")
-    for cmd in ("demo", "run", "compare", "benchmark"):
-        p = commands.add_parser(cmd)
-        p.add_argument("file", nargs="?", type=Path)
-        p.add_argument(
-            "--new", type=Path, help="Candidate export with matching task IDs"
-        )
-        p.add_argument("--format", choices=FORMATS, default="auto")
-        p.add_argument("--score-key")
-        p.add_argument("-o", "--output", type=Path)
-        p.add_argument("--html", type=Path)
-        p.add_argument("--junit", type=Path)
-        p.add_argument("--seed", type=int)
-        p.add_argument("--drop", type=int)
-        p.add_argument("--mode", choices=("paired", "repeated"))
-        p.add_argument("--beta")
-        if cmd != "compare":
-            p.add_argument("--dependence", choices=DEPENDENCE)
-        if cmd in ("demo", "benchmark"):
-            p.add_argument(
-                "--paper",
-                action="store_true",
-                help="Include the three discrete prefix rules from the paper",
-            )
-        p.add_argument("--first-rate", type=float)
-        p.add_argument(
-            "--orders",
-            type=int,
-            help="Only for minimax, adaptive, static, dual, guard and one-look",
-        )
-        p.add_argument("--input-price", type=float)
-        p.add_argument("--output-price", type=float)
-        if cmd == "run":
-            p.add_argument("--config", type=Path)
-            p.add_argument("--live", action="store_true")
-            p.add_argument("--checkpoint", type=Path)
-            p.add_argument("--rule", choices=RULES)
-            p.add_argument("--max-calls", type=int)
-            p.add_argument("--workers", type=int)
-            p.add_argument("--width", type=int)
-        if cmd == "compare":
-            p.add_argument("-k", type=int, default=1)
+    pub.add_argument(
+        "platform", choices=["inspect", "langsmith", "braintrust"], help="Destination"
+    )
+    pub.add_argument("report", type=Path, help="JSON report of a run")
+    pub.add_argument("--project", required=True, help="Project name")
+    pub.add_argument("--run-name", required=True, help="Name of the new experiment")
+    pub.add_argument(
+        "--upload",
+        action="store_true",
+        help="Send the counts. Required for LangSmith and Braintrust",
+    )
     return cli
 
 

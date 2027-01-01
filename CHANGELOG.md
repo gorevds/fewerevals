@@ -9,6 +9,7 @@
 - Test minimax calendars, adaptive and static forecast plans and first looks against direct enumeration on short rows. Test the local panel over HTTP, including the token, host, origin, size and single live submission checks.
 - Run the tests on Linux, Windows and macOS with GitHub Actions.
 - Test the LangSmith, Braintrust, Inspect, LangChain, LlamaIndex, AgentAssay and Reliagate adapters with the real packages in continuous integration, offline.
+- Explain every command and option in `--help`. `run` and `compare` were missing from the list.
 - Describe every report field, task status and exit status in `docs/reports.md`. A test keeps the description complete.
 - Handle rows of 100 to 200 trials faster and with less memory. The pooled and calibrated rules are about four times as fast, adaptive planning twice. `one-look` no longer runs for minutes. Every score, cutoff and order is identical.
 - Skip blank lines in `fewerevals-csv` answers, which Python writes on Windows when a CSV file is opened without `newline=""`. Missing or duplicate records are still rejected.
