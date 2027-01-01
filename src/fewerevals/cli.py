@@ -425,6 +425,7 @@ def execute(settings, *, live=False):
             grader = cfg.pop("grader", "exact")
             if grader not in ("exact", "contains", "json"):
                 raise ValueError("Invalid grader")
+            unfinished = cfg.pop("unfinished", "stop")
             if (
                 not isinstance(model, dict)
                 or judge is not None
@@ -443,8 +444,13 @@ def execute(settings, *, live=False):
             if judge is None:
                 for r in rows:
                     score("", r["expected"], grader)
-            fn = model_callback(model, grader=grader, judge=judge)
+            fn = model_callback(
+                model, grader=grader, judge=judge, unfinished=unfinished
+            )
             provider_id = [model, grader, judge]
+            # Keep the identity of checkpoints made before this option.
+            if unfinished != "stop":
+                provider_id.append({"unfinished": unfinished})
         cfg["version"] = _digest([provider_id, cfg.get("version")])
     elif judge:
         raise ValueError("A judge requires a candidate model")

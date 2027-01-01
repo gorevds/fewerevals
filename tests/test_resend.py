@@ -174,3 +174,24 @@ def test_termination_keeps_received_grades(tmp_path, monkeypatch, capsys):
     assert cli.main([*command, "--resend"]) == 1
     report = json.loads(capsys.readouterr().out)
     assert report["resent_requests"] == 1 and len(sent) == report["calls"] + 1
+
+
+def test_unfinished_setting_belongs_to_the_audit(tmp_path, monkeypatch):
+    from fewerevals import cli
+
+    cases = tmp_path / "cases.json"
+    cases.write_text(json.dumps([dict(r, input="q", expected="a") for r in bank()]))
+    used = []
+
+    def callback(*args, unfinished, **options):
+        used.append(unfinished)
+        return truth
+
+    monkeypatch.setattr(cli, "model_callback", callback)
+    settings = dict(OPTIONS, file=str(cases), max_calls=30)
+    settings["model"] = dict(provider="vllm", model="m")
+    plain = cli.execute(settings, live=True)
+    same_audit = cli.execute(dict(settings, unfinished="stop"), live=True)
+    other = cli.execute(dict(settings, unfinished="fail"), live=True)
+    assert used == ["stop", "stop", "fail"]
+    assert plain["enrollment"] == same_audit["enrollment"] != other["enrollment"]

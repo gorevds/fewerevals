@@ -29,7 +29,7 @@ The first failed request stops the order. Requests already in flight may finish,
 1. Check the provider's records and charges for the unconfirmed requests.
 2. Repeat the command with `--resend`, or pass `resend=True` in Python. Only requests without a recorded grade are sent. `resent_requests` in the report counts the unconfirmed ones.
 
-Resend only when the failure has nothing to do with the answer, such as a rate limit or a lost connection. An answer cut off at `max_tokens` or a timeout on a long answer is an outcome of the candidate. Repeating such a request until it succeeds can hide a loss. Change the settings or the grader, and start a new audit with a new `version` instead.
+Resend only when the failure has nothing to do with the answer, such as a rate limit or a lost connection. An answer cut off at `max_tokens` or a timeout on a long answer is an outcome of the candidate. Repeating such a request until it succeeds can hide a loss. Start a new audit with other settings, or [count such answers as failures](providers.md#refused-and-truncated-answers).
 
 A killed process cannot save the order in progress, so all its requests stay unconfirmed. It also leaves an empty folder named after the ledger with `.lock` at the end. Make sure that no other run uses the ledger, remove the folder and continue as above.
 

@@ -52,7 +52,17 @@ verdict = models.grade("What is 2 + 3?", output=answer["text"], expected="5", **
 
 Use trusted operator settings. Supply `api_key_env="TEAM_MODEL_KEY"` to read a credential from that variable. A custom base URL receives no implicit cloud key. Supply a base URL without the final operation path, credentials, query string or fragment. HTTPS uses default certificate verification. HTTP is limited to loopback. The adapter opens a direct connection, ignores proxy environment variables, refuses redirects and makes no automatic retries.
 
-The default socket timeout is 60 seconds per blocking operation. The default `max_tokens` is 1,024. Choose a cap supported by the model. `temperature` and `system` are omitted unless supplied. This adapter supports single-turn text. Explicit truncation, refusal, missing text, malformed usage, ambiguous grades, HTTP errors and responses above 8 MiB raise exceptions. With `run`, a failed batch leaves the decision inconclusive. Before retrying, reconcile any accepted submissions and charges.
+The default socket timeout is 60 seconds per blocking operation. The default `max_tokens` is 1,024. Reasoning tokens usually count toward it, so raise it for models that reason before they answer. Choose a cap supported by the model. `temperature` and `system` are omitted unless supplied. Recent models may reject `temperature` with HTTP 400. This adapter supports single-turn text. Malformed usage, ambiguous grades, HTTP errors and responses above 8 MiB raise exceptions. With `run`, they leave the decision inconclusive. See [Interruptions and recovery](operations.md#interruptions-and-recovery).
+
+### Refused and truncated answers
+
+A new model may refuse a question, run into `max_tokens` or return no text. By default this stops the audit, and the report says which of the three happened. Sending the same request again usually gives the same result. If such an answer is a failure for your product, decide so before the audit:
+
+```python
+evaluate = model_callback(model, grader="exact", unfinished="fail")
+```
+
+In a JSON configuration for `fewerevals run --live`, set `"unfinished": "fail"`. The answer then gets the grade 0 and its tokens are counted. Responses with an unknown stop reason, HTTP errors and unfinished verdicts of a judge still stop the audit. Grade the old model by the same convention.
 
 Missing usage stays unknown. The callback adds generation and judge token totals when both are available. Counts include Anthropic cache reads and writes in input and Gemini thought tokens in output when separately reported. `run(..., input_price=1, output_price=2)` illustrates rates per million tokens. A single pair of rates only estimates costs when services share those rates. Reconcile separate tariffs, caching discounts and failed calls against the provider bills.
 

@@ -9,7 +9,7 @@ import re
 from inspect import signature
 from urllib.parse import urlsplit
 
-from ..data import ProviderError
+from ..data import ProviderError, UnfinishedAnswer
 
 _DEFAULTS = {
     "openai": ("https://api.openai.com/v1", "OPENAI_API_KEY"),
@@ -119,12 +119,36 @@ def _count(usage, key, *extras):
     return sum(values)
 
 
+_CUT = {"length", "max_tokens", "MAX_TOKENS", "model_context_window_exceeded"}
+_REFUSED = {
+    "refusal",
+    "content_filter",
+    "SAFETY",
+    "RECITATION",
+    "BLOCKLIST",
+    "PROHIBITED_CONTENT",
+    "SPII",
+}
+
+
+def _unfinished(reason, **tokens):
+    """Tell an outcome of the model from a response that cannot be trusted."""
+    if reason in _CUT:
+        return UnfinishedAnswer("the answer was cut off at a token limit", tokens)
+    if reason in _REFUSED:
+        return UnfinishedAnswer("the model refused or its answer was blocked", tokens)
+    if isinstance(reason, str) and re.fullmatch(r"[A-Za-z_]{1,40}", reason):
+        return ProviderError(f"the model stopped with {reason}")
+    return ProviderError("incomplete or invalid model response")
+
+
 def _parse(provider, data):
     usage = data.get("usage")
     if provider == "anthropic":
-        if data.get("stop_reason", "end_turn") not in {"end_turn", "stop_sequence"}:
-            raise ValueError()
-        text = "".join(p["text"] for p in data["content"] if p["type"] == "text")
+        reason = data.get("stop_reason", "end_turn")
+        done = reason in {"end_turn", "stop_sequence"}
+        parts = data["content"]
+        text = "".join(p["text"] for p in parts if p["type"] == "text")
         inputs = _count(
             usage,
             "input_tokens",
@@ -133,32 +157,45 @@ def _parse(provider, data):
         )
         outputs = _count(usage, "output_tokens")
     elif provider == "gemini":
-        (candidate,) = data["candidates"]
-        if candidate.get("finishReason", "STOP") != "STOP":
-            raise ValueError()
-        text = "".join(
-            p["text"] for p in candidate["content"]["parts"] if not p.get("thought")
-        )
         usage = data.get("usageMetadata")
         inputs = _count(usage, "promptTokenCount")
         outputs = _count(usage, "candidatesTokenCount", "thoughtsTokenCount")
+        blocked = (data.get("promptFeedback") or {}).get("blockReason")
+        if blocked and not data.get("candidates"):
+            raise _unfinished(blocked, input_tokens=inputs, output_tokens=outputs)
+        (candidate,) = data["candidates"]
+        reason = candidate.get("finishReason", "STOP")
+        done = reason == "STOP"
+        # A blocked or truncated candidate may have no content at all.
+        parts = candidate["content"]["parts"] if done else ()
+        text = "".join(p["text"] for p in parts if not p.get("thought"))
     elif provider == "ollama":
-        if data.get("done") is not True or data.get("done_reason", "stop") != "stop":
+        if data.get("done") is not True:
             raise ValueError()
+        reason = data.get("done_reason", "stop")
+        done = reason == "stop"
         text = data["message"]["content"]
         inputs = _count(data, "prompt_eval_count")
         outputs = _count(data, "eval_count")
     else:
         (choice,) = data["choices"]
-        if choice.get("finish_reason", "stop") != "stop" or choice["message"].get(
-            "refusal"
-        ):
-            raise ValueError()
-        text = choice["message"]["content"]
+        reason = choice.get("finish_reason", "stop")
+        if choice["message"].get("refusal"):
+            reason = "refusal"
+        done = reason == "stop"
+        # The content is null after a refusal.
+        text = choice["message"]["content"] if done else ""
         inputs = _count(usage, "prompt_tokens")
         outputs = _count(usage, "completion_tokens")
-    if not isinstance(text, str) or not text:
+    if not isinstance(text, str):
         raise ValueError()
+    if not done:
+        raise _unfinished(reason, input_tokens=inputs, output_tokens=outputs)
+    if not text:
+        raise UnfinishedAnswer(
+            "the model returned no text",
+            dict(input_tokens=inputs, output_tokens=outputs),
+        )
     return {"text": text, "input_tokens": inputs, "output_tokens": outputs}
 
 
