@@ -10,6 +10,7 @@ import re
 import pytest
 
 from fewerevals import cli, plan, planner, preview
+from fewerevals.summary import outlook
 
 
 def bank(*old):
@@ -86,6 +87,17 @@ def test_smallest_quiet_drop():
     assert chances[quiet] <= result["target"] < chances[quiet - 1]
     assert result["false_alarm"] == chances[2]
     assert sorted(chances.values(), reverse=True) == list(chances.values())
+
+
+def test_consistency_rules_count_a_first_failure():
+    rows = bank((20, 0), (20, 4))
+    loose = plan(rows, drop=10, rules=("exact",), repeats=1)
+    strict = plan(rows, drop=10, rules=("dual",), repeats=1)
+    first, other = preview.tails(20, 0, 20)[1], preview.tails(20, 4, 16)[14]
+    assert strict["false_alarm"] == pytest.approx(1 - (1 - first) * (1 - other))
+    assert loose["false_alarm"] < strict["false_alarm"]
+    assert strict["quiet_drop"] is None and not loose["consistency"]
+    assert outlook(strict).endswith("No drop keeps this within 5%.")
 
 
 def test_modes_and_rule_defaults():

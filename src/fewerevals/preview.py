@@ -50,13 +50,16 @@ def tails(n, failures, successes):
     return tuple(count / total for count in above)
 
 
-def alarms(tasks, drop):
-    """Chance that any unchanged task is listed, and the expected number."""
-    chances = [
-        tails(n, failures, successes)[failures + drop]
-        for n, failures, successes in tasks.values()
-        if failures + drop <= n
-    ]
+def alarms(tasks, drop, guard=False):
+    """Chance that any unchanged task is listed, and the expected number.
+
+    With guard one failure lists a previously perfect task.
+    """
+    chances = []
+    for n, failures, successes in tasks.values():
+        need = 1 if guard and not failures else failures + drop
+        if need <= n:
+            chances.append(tails(n, failures, successes)[need])
     if 1.0 in chances:
         return 1.0, sum(chances)
     return -expm1(sum(log1p(-p) for p in chances)), sum(chances)
@@ -107,14 +110,15 @@ def plan(
     known = EXACT + ("one-look",) + RANK[1:]
     if not rules or not set(rules) <= set(known):
         raise ValueError("Choose rules from " + ", ".join(known))
+    guard = bool({"guard", "dual"} & set(rules))
     curve = []
     for d in range(1, max(longest, 1) + 1):
-        any_task, expected = alarms(tasks, d)
+        any_task, expected = alarms(tasks, d, guard)
         curve.append(dict(drop=d, any_task=any_task, expected_tasks=expected))
         if any_task <= target and d >= drop:
             break
     quiet = next((c["drop"] for c in curve if c["any_task"] <= target), None)
-    here = alarms(tasks, drop)
+    here = alarms(tasks, drop, guard)
 
     seen = {rule: [] for rule in rules}
     for r in range(repeats):
@@ -169,6 +173,7 @@ def plan(
         tasks=len(tasks),
         enrolled=len(bank),
         eligible=sum(n for n, f, _ in tasks.values() if f + drop <= n),
+        consistency=guard,
         false_alarm=here[0],
         false_alarm_tasks=here[1],
         target=target,

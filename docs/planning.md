@@ -44,6 +44,8 @@ Here the first order costs half price. `exact` reads few grades but sends most o
 
 A count can fall by chance. In this example some task loses at least five successes in 78% of audits with unchanged rates, and at least one in practically all of them. An exact rule reports such a loss correctly, since it describes the grades on the bank. It does not show that the model became worse. `fewerevals run` adds this chance to the summary of a failed audit if it exceeds 5%. The JSON report lists the chance for each drop up to the first one within `--target`.
 
+With `--rule guard` or `--rule dual` the chance also covers a first failure of a previously perfect task. No drop can lower that part, so the forecast may name no suitable drop.
+
 A larger drop gives fewer false alarms and overlooks larger real losses. Decide which loss matters before reading new grades. More attempts per task reduce chance variation relative to the number of attempts.
 
 ## What is assumed

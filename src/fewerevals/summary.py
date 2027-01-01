@@ -48,7 +48,7 @@ def summarize(report):
         tasks = {
             t: (r["n"], r["n"] - r["old"], r["old"]) for t, r in report["tasks"].items()
         }
-        chance, _ = alarms(tasks, report["drop"])
+        chance, _ = alarms(tasks, report["drop"], report["rule"] in ("guard", "dual"))
         if chance > 0.05:
             lines.append(
                 f"At drop {report['drop']} chance alone would list a task in "
@@ -150,6 +150,8 @@ def outlook(forecast):
         lines.append(
             f"Drop {quiet} is the smallest that keeps this within {forecast['target']:.0%}."
         )
+    elif quiet is None:
+        lines.append(f"No drop keeps this within {forecast['target']:.0%}.")
     return "\n".join(lines)
 
 
