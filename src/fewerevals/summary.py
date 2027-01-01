@@ -33,7 +33,7 @@ def summarize(report):
     if "calls" in report and "eligible" in report:
         cost = f"Used {report['calls']:,} of {_count(report['eligible'], 'eligible grade')}"
         if report.get("rounds"):
-            cost += f" in {_count(report['rounds'], 'request')}"
+            cost += f" in {_count(report['rounds'], 'order')}"
         lines.append(cost + ".")
     if decision == "PASS" and report.get("allowance") is not None:
         lines.append(
@@ -44,7 +44,7 @@ def summarize(report):
 
 def table(comparison):
     """Compare rules on one matched order. Savings refer to the first row."""
-    head = ("rule", "decision", "grades", "requests", "flat cost", "missed")
+    head = ("rule", "decision", "grades", "orders", "flat cost", "missed")
     rows = [
         (
             r["rule"],

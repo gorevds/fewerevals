@@ -52,7 +52,7 @@ def test_comparison_table(cases, capsys):
         "rule",
         "decision",
         "grades",
-        "requests",
+        "orders",
         "flat",
         "cost",
         "missed",

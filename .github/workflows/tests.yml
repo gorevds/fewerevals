@@ -32,6 +32,27 @@ jobs:
       - run: python -m pytest -q -n auto
       - name: Run the checkout without installation
         run: python start.py doctor
+  integrations:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {extra: platforms, modules: "langsmith, braintrust, inspect_ai", tests: "tests/test_platforms.py tests/test_platforms_sdk.py"}
+          - {extra: chains, modules: "langchain_core, llama_index.core", tests: tests/test_chains.py}
+          - {extra: comparison, modules: "agentassay, reliagate", tests: tests/test_rivals.py}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install -e ".[test,${{ matrix.extra }}]"
+      - name: The packages must be present, or their tests would be skipped
+        run: python -c "import ${{ matrix.modules }}"
+      - run: python -m pytest -q -rs ${{ matrix.tests }}
   package:
     runs-on: ubuntu-latest
     timeout-minutes: 15

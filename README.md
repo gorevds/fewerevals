@@ -19,7 +19,7 @@ Open `comparison.html` to compare decisions and evaluation counts. To work from 
 
 ## New in this candidate
 
-The library now has an open license. `run`, `compare`, `demo` and `benchmark` print a short summary or a table on standard error, while standard output remains JSON. An invalid option is named in the error message. Continuous integration runs the tests on Linux, Windows and macOS. The calendars, forecast plans and first looks are tested against direct enumeration on short rows, and the local panel is tested over HTTP. No decision rule changed since rc4. See the [change log](CHANGELOG.md).
+The library now has an open license. `run`, `compare`, `demo` and `benchmark` print a short summary or a table on standard error, while standard output remains JSON. An invalid option is named in the error message. Continuous integration runs the tests on Linux, Windows and macOS. The calendars, forecast plans and first looks are tested against direct enumeration on short rows, and the local panel is tested over HTTP. Rows of 100 to 200 trials are planned two to four times as fast. No decision rule changed since rc4. See the [change log](CHANGELOG.md).
 
 The [statistical prefix rules](docs/statistics.md#finite-bank-audits) include `pooled`, `cal-pooled` and `cal-hochberg`. All three can omit real losses. Keep the default exact decision if every loss matters. To compare the three methods on synthetic grades without model calls, run this from the checkout.
 
