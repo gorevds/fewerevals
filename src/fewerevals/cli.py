@@ -447,7 +447,14 @@ def execute(settings, *, live=False):
             fn = model_callback(
                 model, grader=grader, judge=judge, unfinished=unfinished
             )
-            provider_id = [model, grader, judge]
+            # Retries cannot change a grade, so a checkpoint may add them later.
+            provider_id = [
+                part
+                if part is None
+                else {k: v for k, v in part.items() if k != "retries"}
+                for part in (model, judge)
+            ]
+            provider_id.insert(1, grader)
             # Keep the identity of checkpoints made before this option.
             if unfinished != "stop":
                 provider_id.append({"unfinished": unfinished})

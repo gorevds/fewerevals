@@ -6,6 +6,7 @@ import http.client
 import json
 import os
 import re
+import time
 from inspect import signature
 from urllib.parse import urlsplit
 
@@ -20,6 +21,7 @@ _DEFAULTS = {
     "gemini": ("https://generativelanguage.googleapis.com/v1beta", "GEMINI_API_KEY"),
 }
 _MAX_RESPONSE = 8 * 1024 * 1024
+_MAX_WAIT = 120
 
 
 def _endpoint(base):
@@ -67,6 +69,31 @@ def _unique(pairs):
     return obj
 
 
+class _Busy(ProviderError):
+    """The service declined the request before doing any work."""
+
+    wait = None
+
+
+def _pause(response):
+    """Seconds requested by the service, or None."""
+    value = response.getheader("Retry-After") or ""
+    return int(value) if re.fullmatch(r"[0-9]{1,6}", value.strip()) else None
+
+
+def _request(args, retries):
+    """Send one request. Repeat it only after HTTP 429 or 529, if allowed."""
+    for attempt in range(retries + 1):
+        try:
+            return _post(*args)
+        except _Busy as busy:
+            # A longer wait is a matter for the operator.
+            wait = min(2**attempt, 60) if busy.wait is None else busy.wait
+            if attempt == retries or wait > _MAX_WAIT:
+                raise
+        time.sleep(wait)
+
+
 def _post(endpoint, suffix, headers, body, timeout):
     # A direct HTTP connection avoids implicit proxy settings and redirect handling.
     connection = (
@@ -82,6 +109,10 @@ def _post(endpoint, suffix, headers, body, timeout):
                 "POST", path, json.dumps(body, allow_nan=False).encode(), headers
             )
             with conn.getresponse() as response:
+                if response.status in (429, 529):
+                    busy = _Busy(f"model request failed with HTTP {response.status}")
+                    busy.wait = _pause(response)
+                    raise busy
                 if not 200 <= response.status < 300:
                     raise ProviderError(
                         f"model request failed with HTTP {response.status}"
@@ -210,8 +241,9 @@ def _prepare(
     max_tokens: int = 1024,
     temperature: float | None = None,
     system: str | None = None,
+    retries: int = 0,
 ) -> tuple:
-    """Return text and token counts. A missing counter stays None. No retries."""
+    """Check the settings and build one request."""
     if not isinstance(provider, str) or provider not in _DEFAULTS:
         raise ValueError("unsupported provider")
     if not isinstance(model, str) or not model.strip() or not isinstance(prompt, str):
@@ -222,6 +254,8 @@ def _prepare(
         raise ValueError("timeout must be positive and at most one day")
     if type(max_tokens) is not int or max_tokens < 1:
         raise ValueError("max_tokens must be a positive integer")
+    if type(retries) is not int or not 0 <= retries <= 20:
+        raise ValueError("retries must be an integer from 0 to 20")
     if temperature is not None and (
         type(temperature) not in (int, float) or not 0 <= temperature <= 2
     ):
@@ -268,7 +302,7 @@ def _prepare(
             body["max_completion_tokens" if provider == "openai" else "max_tokens"] = (
                 max_tokens
             )
-    return endpoint, suffix, headers, body, timeout
+    return (endpoint, suffix, headers, body, timeout), retries
 
 
 def validate(**options):
@@ -293,9 +327,14 @@ def generate(
     max_tokens: int = 1024,
     temperature: float | None = None,
     system: str | None = None,
+    retries: int = 0,
 ) -> dict:
-    """Return one generation and its reported counters. No retries."""
-    args = _prepare(
+    """Return one generation and its reported counters.
+
+    A missing counter stays None. With retries, a request that the service
+    declined with HTTP 429 or 529 is repeated after a pause. Nothing else is.
+    """
+    args, retries = _prepare(
         prompt,
         provider=provider,
         model=model,
@@ -305,8 +344,9 @@ def generate(
         max_tokens=max_tokens,
         temperature=temperature,
         system=system,
+        retries=retries,
     )
-    data = _post(*args)
+    data = _request(args, retries)
     try:
         return _parse(provider, data)
     except (KeyError, AttributeError, TypeError, ValueError):

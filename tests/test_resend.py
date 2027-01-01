@@ -195,3 +195,7 @@ def test_unfinished_setting_belongs_to_the_audit(tmp_path, monkeypatch):
     other = cli.execute(dict(settings, unfinished="fail"), live=True)
     assert used == ["stop", "stop", "fail"]
     assert plain["enrollment"] == same_audit["enrollment"] != other["enrollment"]
+    settings["model"]["retries"] = 5
+    assert cli.execute(settings, live=True)["enrollment"] == plain["enrollment"]
+    settings["model"]["max_tokens"] = 5
+    assert cli.execute(settings, live=True)["enrollment"] != plain["enrollment"]

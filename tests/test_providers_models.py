@@ -24,12 +24,14 @@ def endpoint(monkeypatch):
         def do_POST(self):
             data = self.rfile.read(int(self.headers["Content-Length"]))
             requests.append((self.path, self.headers, json.loads(data)))
-            status, body = replies.pop(0)
+            status, body, *extra = replies.pop(0)
             if status == 408:
                 time.sleep(0.1)
             self.send_response(status)
             if status == 307:
                 self.send_header("Location", "/another-request")
+            for name, value in extra:
+                self.send_header(name, value)
             self.end_headers()
             try:
                 self.wfile.write(
@@ -362,6 +364,37 @@ def test_unfinished_verdict_always_stops(endpoint):
     assert run(bank, callback, mode="paired")["decision"] == "INCONCLUSIVE"
     with pytest.raises(ValueError, match="unfinished must be stop or fail"):
         model_callback(options, unfinished="retry")
+
+
+def test_retries_only_for_declined_requests(endpoint, monkeypatch):
+    url, requests, replies = endpoint
+    waits = []
+    monkeypatch.setattr(models.time, "sleep", waits.append)
+    options = dict(provider="vllm", model="test", base_url=url)
+    replies.extend([(429, {}, ("Retry-After", "7")), (529, {}), (200, chat("4"))])
+    assert models.generate("q", retries=2, **options)["text"] == "4"
+    assert waits == [7, 2] and len(requests) == 3
+    assert requests[0][2] == requests[1][2] == requests[2][2]
+
+    replies.extend([(429, {})] * 3)
+    with pytest.raises(RuntimeError, match="HTTP 429"):
+        models.generate("q", retries=2, **options)
+    assert waits == [7, 2, 1, 2] and not replies
+
+    # Without the setting, after a long wait or another error nothing repeats.
+    for status, extra, retries in (
+        (429, [], 0),
+        (429, [("Retry-After", "3600")], 5),
+        (500, [], 5),
+        (503, [("Retry-After", "1")], 5),
+    ):
+        replies.append((status, {}, *extra))
+        with pytest.raises(RuntimeError, match=f"HTTP {status}"):
+            models.generate("q", retries=retries, **options)
+        assert not replies and len(waits) == 4
+    for bad in (-1, 21, True, 1.0, "2"):
+        with pytest.raises(ValueError, match="retries must be an integer"):
+            models.validate(retries=bad, **options)
 
 
 def test_timeout(endpoint):

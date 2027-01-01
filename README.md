@@ -118,7 +118,7 @@ fewerevals init pilot --provider vllm --model my-deployed-name
 fewerevals ui --config pilot/fewerevals.json
 ```
 
-This replays the saved data locally. For live evaluation, stop the panel and edit `pilot/provider.json`. Check the version, endpoint, data, grader, risk policy and case limit. Then run `fewerevals ui --config pilot/provider.json --live` and review the settings before pressing **Run live project**. Restart the panel after each configuration change. Select `ollama` for an existing local model, or use one of the configured HTTP providers. Keys belong in environment variables. A configured browser action requires confirmation and is limited to one live submission per server start. Cloud accounts, models and optional SDKs are separate. See [operations](docs/operations.md) for checkpoints, pricing and error handling.
+This replays the saved data locally. For live evaluation, stop the panel and edit `pilot/provider.json`. Check the version, endpoint, data, grader, risk policy and case limit. Then run `fewerevals ui --config pilot/provider.json --live` and review the settings before pressing **Run live project**. Restart the panel after each configuration change. `fewerevals run --config pilot/provider.json --live` does the same without a browser, and its checkpoint keeps every received grade if the run is interrupted. Select `ollama` for an existing local model, or use one of the configured HTTP providers. Keys belong in environment variables. A configured browser action requires confirmation and is limited to one live submission per server start. Cloud accounts, models and optional SDKs are separate. See [operations](docs/operations.md) for checkpoints, pricing and error handling.
 
 ## What has been tested
 
