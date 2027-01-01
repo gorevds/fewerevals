@@ -53,16 +53,21 @@ def read_csv(path, mode, old=False):
                 # opened without newline="". Missing records are still caught.
                 continue
             key = tuple(row[:-1])
+            line = f"CSV line {reader.line_num}"
             require(
-                len(row) == len(fields)
-                and row[-1] in ("0", "1")
-                and all(
+                len(row) == len(fields),
+                f"{line} has {len(row)} fields instead of {len(fields)}",
+            )
+            require(row[-1] in ("0", "1"), f"{line} needs {fields[-1]} equal to 0 or 1")
+            require(
+                all(
                     x and x.isprintable() and x.strip() == x and x[0] not in "=+-@"
                     for x in key
-                )
-                and key not in result,
-                "Invalid or duplicate CSV record",
+                ),
+                f"{line} has an identifier that is empty, has outer spaces or "
+                "unprintable characters, or starts with =, +, - or @",
             )
+            require(key not in result, f"{line} repeats an earlier record")
             result[key] = int(row[-1])
     require(result, "Empty CSV")
     return result
@@ -179,9 +184,10 @@ def render(plan, answers):
     grades = {}
     pending = None
     count = 0
+    fault = "Answers must match exactly the outstanding request"
 
     def submit(batch):
-        nonlocal pending, count
+        nonlocal pending, count, fault
         index = f"{count + 1:04d}"
         token = chain.hexdigest()
         keys = [(*names[i].values(), slot, token) for i, slot in batch]
@@ -193,6 +199,12 @@ def render(plan, answers):
             return {}
         answer = answers[count]
         if set(answer) != set(keys):
+            absent = len(set(keys) - set(answer))
+            extra = len(set(answer) - set(keys))
+            fault = (
+                f"The answer does not match {request}. "
+                f"Missing records: {absent}. Unexpected records: {extra}"
+            )
             return {}
         body = table(header, [(*k, answer[k]) for k in keys])
         files[f"answer-{index}.csv"] = body
@@ -210,7 +222,7 @@ def render(plan, answers):
         dependence=plan.get("dependence", "independent"),
     )
     report = fewerevals.replay(rows, submit, **options)
-    require(count == len(answers), "Answers must match exactly the outstanding request")
+    require(count == len(answers), fault)
     if pending:
         require(
             report.status == "DEFER"

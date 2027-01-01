@@ -28,20 +28,23 @@ def test_blank_lines_are_skipped(ledger):
 
 
 @pytest.mark.parametrize(
-    "change",
+    "change, message",
     [
-        lambda x: x[:-1],
-        lambda x: [*x, x[-1]],
-        lambda x: [*x[:-1], x[-1][:-1]],
-        lambda x: [*x, " "],
-        lambda x: ["", *x],
-        lambda x: [*x, ",,,"],
+        (lambda x: x[:-1], "does not match request-0001.csv. Missing records: 1"),
+        (lambda x: [*x, x[-1]], "CSV line 4 repeats an earlier record"),
+        (lambda x: [*x[:-1], x[-1][:-1]], "CSV line 3 needs new equal to 0 or 1"),
+        (lambda x: [*x, " "], "CSV line 4 has 1 fields instead of 4"),
+        (lambda x: ["", *x], "Expected header row,item,request,new"),
+        (lambda x: [*x, ",,,"], "CSV line 4 needs new equal to 0 or 1"),
+        (lambda x: [*x, ",,,1"], "CSV line 4 has an identifier that is empty"),
+        (lambda x: [*x, "math,9,z,1"], "Missing records: 0. Unexpected records: 1"),
     ],
 )
-def test_incomplete_or_malformed_answers_stop(ledger, change):
+def test_incomplete_or_malformed_answers_stop(ledger, capsys, change, message):
     folder, answer, lines = ledger
     before = sorted(p.name for p in folder.iterdir())
     answer.write_text("\n".join(change(lines)) + "\n")
     with pytest.raises(SystemExit):
         dispatch.main(["advance", str(folder), str(answer)])
+    assert message in capsys.readouterr().err
     assert sorted(p.name for p in folder.iterdir()) == before
