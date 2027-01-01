@@ -5,6 +5,7 @@ from pathlib import Path
 
 import pytest
 
+from fewerevals import run
 from fewerevals.cli import main
 from fewerevals.summary import summarize, table
 
@@ -137,3 +138,23 @@ def test_readme_shows_the_real_table(capsys):
     assert main(["demo", "--paper"]) == 0
     shown = capsys.readouterr().err
     assert "```\n" + shown + "```\n" in readme.read_text(encoding="utf-8")
+
+
+def _audit(rows, **options):
+    cases = [
+        dict(task=t, id=str(i), old=int(i >= lost), candidate=int(i >= new))
+        for t, (n, lost, new) in rows.items()
+        for i in range(n)
+    ]
+    return summarize(run(cases, seed=1, **options))
+
+
+def test_failed_audit_reports_the_chance_of_noise():
+    noisy = {f"t{i}": (50, 3, 6) for i in range(10)}
+    text = _audit(noisy, drop=3)
+    assert text.startswith("FAIL. 10 tasks listed")
+    assert "At drop 3 chance alone would list a task in " in text
+    # A clear loss, a pass and an item comparison need no such remark.
+    assert "chance" not in _audit({"a": (50, 0, 30)}, drop=25)
+    assert "chance" not in _audit({"a": (50, 3, 4)}, drop=3)
+    assert "chance" not in _audit({"a": (50, 3, 6)}, drop=1, mode="paired")

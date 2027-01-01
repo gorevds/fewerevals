@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Add `fewerevals plan` and `fewerevals.plan`. They forecast grades, orders and price from old results only, and show how often chance alone would list a task at the chosen `--drop`.
+- Add `fewerevals plan` and `fewerevals.plan`. They forecast grades, orders and price from old results only, and show how often chance alone would list a task at the chosen `--drop`. The summary of a failed audit on repeated trials mentions this chance if it exceeds 5%.
 
 ## 2.0.0rc5
 

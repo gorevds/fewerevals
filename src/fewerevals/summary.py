@@ -1,5 +1,7 @@
 """Short text for people. Reports keep every detail in JSON, HTML and JUnit."""
 
+from .preview import alarms
+
 
 def _names(tasks, limit=5):
     tasks = [str(t) for t in tasks]
@@ -41,6 +43,17 @@ def summarize(report):
         lines.append(
             f"The rule may omit a loss. Its nominal risk limit is {report['allowance']}."
         )
+    if decision == "FAIL" and report.get("mode") == "repeated" and report.get("drop"):
+        # Repeated trials vary by chance. Put the list into proportion.
+        tasks = {
+            t: (r["n"], r["n"] - r["old"], r["old"]) for t, r in report["tasks"].items()
+        }
+        chance, _ = alarms(tasks, report["drop"])
+        if chance > 0.05:
+            lines.append(
+                f"At drop {report['drop']} chance alone would list a task in "
+                f"{_percent(chance)} of audits with unchanged success rates."
+            )
     return "\n".join(lines)
 
 
@@ -141,4 +154,6 @@ def outlook(forecast):
 
 
 def _percent(p):
-    return "under 0.1%" if 0 < p < 0.001 else f"{p:.1%}"
+    if 0 < p < 0.001:
+        return "under 0.1%"
+    return "over 99.9%" if 0.999 < p < 1 else f"{p:.1%}"
