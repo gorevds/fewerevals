@@ -1,8 +1,10 @@
 """Plan exact threshold decisions under an optional discount on the first submission."""
 
+from array import array
 from fractions import Fraction
 from functools import lru_cache
 from math import comb
+from operator import add, mul
 
 MODELS = ("plugin", "beta")
 
@@ -25,7 +27,9 @@ def _products(a, n, update):
     return out
 
 
-@lru_cache(maxsize=256)
+# Masses and costs are integers of up to n*log2(n+2) bits. Their caches stay small
+# because one row of 200 trials needs several megabytes. Choices are short.
+@lru_cache(maxsize=4)
 def _mass(n, old, model):
     # Each entry is the mass of one ordered prefix, scaled to a common denominator.
     update = model == "beta"
@@ -36,61 +40,90 @@ def _mass(n, old, model):
     for d in reversed(range(n)):
         z = layers[d + 1]
         layers[d] = [z[x] + z[x + 1] for x in range(d + 1)]
-    assert layers[0][0] == _products(a + b, n, update)[n]
+    assert layers[0][0] == _total(n, model)
     return layers
 
 
-@lru_cache(maxsize=256)
-def _layout(n, h, old, model, price, guard=False):
-    # The unresolved rectangle has 0 <= x < h and 0 <= y < g.
-    # One extra row and column represent absorbing decisions.
-    g = n - h + 1
-    # For a formerly perfect task, x=0 stays unresolved until y=n.
-    stride = (n if guard else g) + 1
+def _total(n, model):
+    return _products(n + 2, n, model == "beta")[n]
+
+
+@lru_cache(maxsize=1024)
+def _survival(n, h, old, model):
+    """Scaled chance that the row is still unresolved at each depth."""
     mass = _mass(n, old, model)
-    states = []
-    survival = [0] * (n + 1)
-    for x in range(h):
-        for y in range(n if guard and x == 0 else g):
-            t = x + y
-            weight = mass[t][x]
-            survival[t] += comb(t, x) * weight
-            states.append(
-                (
-                    x * stride + y,
-                    n - t,
-                    (price.numerator if t == 0 else price.denominator) * weight,
-                )
-            )
-    return stride, states, survival
+    return [
+        sum(comb(t, x) * mass[t][x] for x in range(max(0, t - n + h), min(h, t + 1)))
+        for t in range(n + 1)
+    ]
 
 
-@lru_cache(maxsize=768)
-def _adaptive(n, h, old, remaining, model, price, guard=False):
-    # Integer costs are scaled by the price denominator and multiplied by the scaled prefix mass.
-    stride, states, _ = _layout(n, h, old, model, price, guard)
-    size = stride * (h + 1)
-    cost, choice = [0] * size, [0] * size
-    for i, length, rate in states:
-        cost[i], choice[i] = rate * length, length
+@lru_cache(maxsize=4)
+def _costs(n, h, old, remaining, model, guard):
+    """Cheapest forecast costs and first batches from every unresolved state.
+
+    Entry [x][y] stands for x failures and y successes, with 0 <= x < h and
+    0 <= y <= n - h. Costs use the regular price and are multiplied by the
+    scaled mass of one ordered prefix. Zeros represent absorbing decisions.
+    """
+    mass = _mass(n, old, model)
+    # For a formerly perfect task, x=0 stays unresolved until y=n.
+    sizes = [n if guard and x == 0 else n - h + 1 for x in range(h)]
+    width = max(sizes) + 1
+    rates = [[mass[x + y][x] for y in range(m)] for x, m in enumerate(sizes)]
+    choice = [array("I", range(n - x, n - x - m, -1)) for x, m in enumerate(sizes)]
+    cost = [list(map(mul, r, c)) for r, c in zip(rates, choice)]
     if remaining > 1:
-        tail = _adaptive(n, h, old, remaining - 1, model, price, guard)[0].copy()
-        # In increasing index order both successors still refer to the prior layer.
+        before = _costs(n, h, old, remaining - 1, model, guard)[0]
+        tail = [row + [0] * (width - len(row)) for row in before]
+        tail.append([0] * width)
+        paid = [[0] * m for m in sizes]
         # Layer d sums child costs over all ordered extensions of length d.
         for d in range(1, n):
-            for i, length, rate in states:
-                if d > length:
-                    continue
-                tail[i] = tail[i + 1] + tail[i + stride]
-                value = rate * d + tail[i]
-                if value < cost[i] or (value == cost[i] and d < choice[i]):
-                    cost[i], choice[i] = value, d
+            for x, m in enumerate(sizes):
+                m = min(m, n - x - d + 1)
+                if m <= 0:
+                    break
+                # Row x+1 still refers to the prior layer.
+                row = list(map(add, tail[x][1 : m + 1], tail[x + 1]))
+                tail[x] = row + [0] * (width - m)
+                paid[x] = list(map(add, paid[x][:m], rates[x]))
+                best, pick = cost[x], choice[x]
+                for y, value in enumerate(map(add, row, paid[x])):
+                    if value <= best[y] and (value < best[y] or d < pick[y]):
+                        best[y], pick[y] = value, d
     return cost, choice
+
+
+@lru_cache(maxsize=4096)
+def _choices(n, h, old, remaining, model, guard=False):
+    if remaining > 1:
+        # Keep the smaller allowances too. The following orders need them.
+        _choices(n, h, old, remaining - 1, model, guard)
+    return _costs(n, h, old, remaining, model, guard)[1]
+
+
+@lru_cache(maxsize=4096)
+def _first(n, h, old, remaining, model, price, guard=False):
+    """Scaled cost and size of the first order, the only one with a discount."""
+    rate = price.numerator * _total(n, model)
+    options = [(rate * n, n)]
+    if remaining > 1:
+        _choices(n, h, old, remaining - 1, model, guard)
+        later = _costs(n, h, old, remaining - 1, model, guard)[0]
+        for d in range(1, n):
+            tail = sum(
+                comb(d, x) * later[x][d - x]
+                for x in range(min(h, d + 1))
+                if d - x < len(later[x])
+            )
+            options.append((rate * d + price.denominator * tail, d))
+    return min(options)
 
 
 @lru_cache(maxsize=768)
 def _static(n, h, old, limit, model, price):
-    _, _, survival = _layout(n, h, old, model, price)
+    survival = _survival(n, h, old, model)
 
     @lru_cache(None)
     def continuation(t, r):
@@ -128,8 +161,9 @@ def next_batch(
         return 0
     if not remaining:
         raise ValueError("Unresolved row with no submissions left")
-    stride = n + 1 if guard else n - h + 2
-    return _adaptive(n, h, old, remaining, model, price, guard)[1][x * stride + y]
+    if x + y == 0:
+        return _first(n, h, old, remaining, model, price, guard)[1]
+    return _choices(n, h, old, remaining, model, guard)[x][y]
 
 
 def static_plan(n, h, old, limit, model="plugin", price=Fraction(1, 2)):
@@ -150,14 +184,12 @@ def expected_bill(
         raise ValueError("Invalid rate")
     _validate(n, h, old, limit, model)
     if policy in ("adaptive", "dual"):
-        value = _adaptive(
-            n, h, old, limit, model, price, policy == "dual" and old == n
-        )[0][0]
+        value = _first(n, h, old, limit, model, price, policy == "dual" and old == n)[0]
     elif policy == "static":
         value = _static(n, h, old, limit, model, price)[0]
     else:
         raise ValueError("Choose adaptive, dual or static")
-    return Fraction(value, price.denominator * _mass(n, old, model)[0][0])
+    return Fraction(value, price.denominator * _total(n, model))
 
 
 if __name__ == "__main__":

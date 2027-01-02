@@ -1,7 +1,7 @@
 """One execution path for a fixed archive, an application callback and a provider."""
 
 from collections import defaultdict
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from contextlib import contextmanager
 from fractions import Fraction
 from hashlib import sha256
@@ -16,7 +16,7 @@ import tempfile
 import time
 
 from . import core, calendar, firstlook, planner, certificate
-from .data import bit, index, strict_json
+from .data import ProviderError, bit, grade, index, strict_json
 
 RANK = core.PREFIX_RULES
 EXACT = ("guard", "dual", "full", "exact", "minimax", "adaptive", "static")
@@ -24,9 +24,9 @@ SEQUENTIAL = ("sprt", "paired", "precision")
 RULES = EXACT + ("one-look",) + RANK[1:] + SEQUENTIAL
 
 
-def _num(v):
+def _num(v, name="Each measurement"):
     if type(v) not in (int, float) or not math.isfinite(v) or v < 0:
-        raise ValueError("Expected finite nonnegative number")
+        raise ValueError(f"{name} must be a finite nonnegative number")
     return v
 
 
@@ -81,7 +81,8 @@ def _lock(path):
         p.mkdir()
     except FileExistsError:
         raise CheckpointError(
-            "Checkpoint is locked. Reconcile any pending requests before recovery."
+            "Checkpoint is locked. Reconcile any pending requests before recovery. "
+            f"If no other run uses it, remove the empty folder {p.name}."
         ) from None
     try:
         _check_checkpoint(path)
@@ -110,10 +111,17 @@ def _observation(answer):
 class _Journal:
     """Persist the enrollment hash and observations, never prompts or API responses."""
 
-    def __init__(self, path, digest, orders, case_map, fn, budget, workers):
+    def __init__(
+        self, path, digest, orders, case_map, fn, budget, workers, resend=False
+    ):
         self.path, self.digest, self.orders = path, digest, orders
         self.cases, self.fn, self.budget, self.workers = case_map, fn, budget, workers
         self.events = []
+        # Grades of an order that stopped early, and requests sent more than once.
+        self.received = {}
+        self.progress = None
+        self.unconfirmed = set()
+        self.resent = 0
         self.current = 0
         self.consumed = 0
         self.rounds = 0
@@ -123,13 +131,16 @@ class _Journal:
             fields = {"digest", "orders", "events", "pending", "checksum"}
             if not isinstance(doc, dict) or not fields <= doc.keys():
                 raise ValueError("Not a FewerEvals checkpoint file")
-            if doc["digest"] != digest or doc["checksum"] != _digest(
-                [digest, doc["orders"], doc["events"], doc["pending"]]
-            ):
+            body = [digest, doc["orders"], doc["events"], doc["pending"]]
+            if "received" in doc:
+                body += [doc["received"], doc.get("resent")]
+            if doc["digest"] != digest or doc["checksum"] != _digest(body):
                 raise ValueError("Checkpoint, settings, or enrollment changed")
-            if doc["pending"]:
+            if doc["pending"] and not resend:
                 raise CheckpointError(
-                    "Unconfirmed submission. Check charges and results before starting a new audit."
+                    "Unconfirmed submission. Check charges and results before starting "
+                    f"a new audit. Requests without a grade: {len(doc['pending'])}. "
+                    "To send them again use --resend, or resend=True in Python."
                 )
             if set(doc["orders"]) != set(orders) or any(
                 sorted(doc["orders"][k]) != sorted(v) for k, v in orders.items()
@@ -140,27 +151,29 @@ class _Journal:
             for e in self.events:
                 for r in e:
                     _observation(r)
-        if budget is not None and sum(map(len, self.events)) > budget:
+            for r in doc.get("received", ()):
+                _observation(r)
+                self.received[r["task"], r["id"]] = r
+            self.unconfirmed = set(map(tuple, doc["pending"]))
+            self.resent = doc.get("resent", 0)
+        known = sum(map(len, self.events)) + len(self.received)
+        if budget is not None and known > budget:
             raise ValueError("Budget below prior purchases")
 
     def write(self, pending):
         if self.path:
             _check_checkpoint(self.path)
-            save(
-                self.path,
-                json.dumps(
-                    dict(
-                        digest=self.digest,
-                        orders=self.orders,
-                        events=self.events,
-                        pending=pending,
-                        checksum=_digest(
-                            [self.digest, self.orders, self.events, pending]
-                        ),
-                    ),
-                    allow_nan=False,
-                ),
+            doc = dict(
+                digest=self.digest,
+                orders=self.orders,
+                events=self.events,
+                pending=pending,
             )
+            # An uninterrupted run keeps the format of earlier versions.
+            if self.received or self.resent:
+                doc.update(received=list(self.received.values()), resent=self.resent)
+            doc["checksum"] = _digest(list(doc.values()))
+            save(self.path, json.dumps(doc, allow_nan=False))
 
     def one(self, k):
         row = self.cases[k]
@@ -187,6 +200,69 @@ class _Journal:
         result.setdefault("latency_ms", round(1000 * (time.monotonic() - start), 3))
         return result
 
+    def submit(self, keys):
+        """Fill self.received for one order. Stop after the first failure."""
+        if not self.received.keys() | self.unconfirmed <= set(keys):
+            raise ValueError("Inconsistent checkpoint wave")
+        todo = [k for k in keys if k not in self.received]
+        self.resent += len(self.unconfirmed)
+        self.unconfirmed = set()
+        # A crash leaves every request of this call unconfirmed.
+        self.write(todo)
+        failed, error = [], None
+        ready = len(keys) - len(todo)
+        report = self.progress or (lambda *_: None)
+        report(len(self.events) + 1, ready, len(keys))
+
+        def keep(k, grade):
+            self.received[k] = dict(task=k[0], id=k[1], **grade)
+
+        if self.workers == 1:
+            for k in todo:
+                try:
+                    keep(k, self.one(k))
+                except BaseException as e:
+                    failed, error = [k], e
+                    break
+                ready += 1
+                report(len(self.events) + 1, ready, len(keys))
+        else:
+            with ThreadPoolExecutor(self.workers) as pool:
+                jobs = {k: pool.submit(self.one, k) for k in todo}
+                try:
+                    for job in as_completed(jobs.values()):
+                        job.result()
+                        ready += 1
+                        report(len(self.events) + 1, ready, len(keys))
+                except BaseException as e:
+                    error = e
+                    for job in jobs.values():
+                        job.cancel()
+            for k, job in jobs.items():
+                if job.cancelled():
+                    continue
+                if job.exception() is None:
+                    keep(k, job.result())
+                else:
+                    failed.append(k)
+        self.started += len(failed) + sum(k in self.received for k in todo)
+        if error is None:
+            return
+        # Requests that were never sent need no reconciliation.
+        self.write(failed)
+        if not isinstance(error, Exception):
+            raise error
+        cause = f" Cause: {error}." if isinstance(error, ProviderError) else ""
+        kept = (
+            f"The checkpoint keeps {len(self.received)} received grades of this order"
+            if self.path
+            else "Received grades of this order are lost without a checkpoint"
+        )
+        raise Deferred(
+            f"Missing or invalid grade for {len(failed)} of {len(keys)} requests.{cause} "
+            f"Verify the provider and its charges. {kept}"
+        ) from None
+
     def ask(self, keys):
         keys = list(keys)
         if not keys or len(set(keys)) != len(keys):
@@ -198,19 +274,9 @@ class _Journal:
             if [(r["task"], r["id"]) for r in batch] != keys:
                 raise ValueError("Inconsistent checkpoint wave")
         else:
-            self.write(keys)
-            self.started += len(keys)
-            try:
-                if self.workers == 1:
-                    results = [self.one(k) for k in keys]
-                else:
-                    with ThreadPoolExecutor(self.workers) as pool:
-                        results = list(pool.map(self.one, keys))
-            except Exception:
-                raise Deferred(
-                    "Missing or invalid grade. Verify provider and reconcile the pending batch."
-                ) from None
-            batch = [dict(task=k[0], id=k[1], **r) for k, r in zip(keys, results)]
+            self.submit(keys)
+            batch = [self.received[k] for k in keys]
+            self.received = {}
             self.events.append(batch)
             self.write([])
         self.current += 1
@@ -232,6 +298,8 @@ def run(
     workers=1,
     max_calls=None,
     checkpoint=None,
+    resend=False,
+    progress=None,
     version=None,
     forecast="beta",
     first_rate=1.0,
@@ -261,26 +329,30 @@ def run(
         dependence != "independent" and rule not in RANK[1:]
     ):
         raise ValueError("Choose a dependence setting for a statistical prefix rule")
-    for v, minimum in [
-        (orders, 1),
-        (drop, 1),
-        (workers, 1),
-        (max_calls, 0),
-        (width, 1),
+    for name, v, minimum, optional in [
+        ("orders", orders, 1, False),
+        ("drop", drop, 1, False),
+        ("workers", workers, 1, False),
+        ("max_calls", max_calls, 0, True),
+        ("width", width, 1, True),
     ]:
-        if v is not None and (type(v) is not int or v < minimum):
-            raise ValueError("Invalid integer limit")
-    if orders is None or workers is None or drop is None:
-        raise ValueError("Invalid integer limit")
+        if v is None and optional:
+            continue
+        if type(v) is not int or v < minimum:
+            raise ValueError(f"{name} must be an integer of at least {minimum}")
     if orders > 20 and rule in ("static", "adaptive", "one-look", "dual", "guard"):
         raise ValueError("Use up to 20 waves for dynamic plans")
-    if workers > 64 or seed is not None and type(seed) is not int:
-        raise ValueError("Invalid concurrency or seed")
-    if _num(first_rate) > 1:
+    if workers > 64:
+        raise ValueError("workers must be at most 64")
+    if seed is not None and type(seed) is not int:
+        raise ValueError("seed must be an integer")
+    if _num(first_rate, "first_rate") > 1:
         raise ValueError("first_rate must be in [0,1]")
-    if input_price is not None or output_price is not None:
-        _num(input_price)
-        _num(output_price)
+    if (input_price is None) != (output_price is None):
+        raise ValueError("Set input_price and output_price together")
+    if input_price is not None:
+        _num(input_price, "input_price")
+        _num(output_price, "output_price")
     if beta is None and rule not in EXACT:
         raise ValueError("Specify a risk allowance for statistical rules")
     if beta is not None and rule in EXACT:
@@ -316,9 +388,9 @@ def run(
     table = index(cases)
     roster = defaultdict(dict)
     for (name, slot), v in table.items():
-        roster[name][slot] = bit(v.get("old"))
+        roster[name][slot] = grade(v, "old")
         if candidate is None:
-            _observation(dict(v, score=v.get("candidate")))
+            _observation(dict(v, score=grade(v, "candidate")))
     settings = dict(
         api=2,
         rule=rule,
@@ -365,7 +437,11 @@ def run(
     for v in perm.values():
         rng.shuffle(v)
     with _lock(checkpoint):
-        log = _Journal(checkpoint, digest, perm, table, candidate, max_calls, workers)
+        log = _Journal(
+            checkpoint, digest, perm, table, candidate, max_calls, workers, resend
+        )
+        # Called in this thread as progress(order, received, requested).
+        log.progress = progress if candidate is not None else None
         specs = {
             t: core.Row(tuple(log.orders[t]), v.failures) for t, v in specs.items()
         }
@@ -433,7 +509,7 @@ def run(
                     mode,
                     price,
                 )
-            if log.current != len(log.events):
+            if log.current != len(log.events) or log.received:
                 raise ValueError("Unused checkpoint grades")
         except Deferred as e:
             reason = str(e)
@@ -696,6 +772,7 @@ def _report(log, state, specs, roster, details, reason, settings, rate, ip, op, 
         latency_sum_ms=latency,
         calls=calls,
         new_requests=log.started if log.fn else 0,
+        resent_requests=log.resent if log.fn else 0,
         flat_census=rate * sum(len(z.slots) for z in specs.values()),
         rounds=len(events),
         waves=list(map(len, events)),

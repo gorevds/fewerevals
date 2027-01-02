@@ -6,8 +6,11 @@ import http.client
 import json
 import os
 import re
+import time
 from inspect import signature
 from urllib.parse import urlsplit
+
+from ..data import ProviderError, UnfinishedAnswer
 
 _DEFAULTS = {
     "openai": ("https://api.openai.com/v1", "OPENAI_API_KEY"),
@@ -18,6 +21,7 @@ _DEFAULTS = {
     "gemini": ("https://generativelanguage.googleapis.com/v1beta", "GEMINI_API_KEY"),
 }
 _MAX_RESPONSE = 8 * 1024 * 1024
+_MAX_WAIT = 120
 
 
 def _endpoint(base):
@@ -65,6 +69,31 @@ def _unique(pairs):
     return obj
 
 
+class _Busy(ProviderError):
+    """The service declined the request before doing any work."""
+
+    wait = None
+
+
+def _pause(response):
+    """Seconds requested by the service, or None."""
+    value = response.getheader("Retry-After") or ""
+    return int(value) if re.fullmatch(r"[0-9]{1,6}", value.strip()) else None
+
+
+def _request(args, retries):
+    """Send one request. Repeat it only after HTTP 429 or 529, if allowed."""
+    for attempt in range(retries + 1):
+        try:
+            return _post(*args)
+        except _Busy as busy:
+            # A longer wait is a matter for the operator.
+            wait = min(2**attempt, 60) if busy.wait is None else busy.wait
+            if attempt == retries or wait > _MAX_WAIT:
+                raise
+        time.sleep(wait)
+
+
 def _post(endpoint, suffix, headers, body, timeout):
     # A direct HTTP connection avoids implicit proxy settings and redirect handling.
     connection = (
@@ -80,18 +109,22 @@ def _post(endpoint, suffix, headers, body, timeout):
                 "POST", path, json.dumps(body, allow_nan=False).encode(), headers
             )
             with conn.getresponse() as response:
+                if response.status in (429, 529):
+                    busy = _Busy(f"model request failed with HTTP {response.status}")
+                    busy.wait = _pause(response)
+                    raise busy
                 if not 200 <= response.status < 300:
-                    raise RuntimeError(
+                    raise ProviderError(
                         f"model request failed with HTTP {response.status}"
                     )
                 declared = response.length
                 raw = response.read(_MAX_RESPONSE + 1)
                 if declared is not None and len(raw) != declared:
-                    raise RuntimeError("model response was incomplete or too large")
+                    raise ProviderError("model response was incomplete or too large")
         finally:
             conn.close()
         if len(raw) > _MAX_RESPONSE:
-            raise RuntimeError("model response exceeded 8 MiB")
+            raise ProviderError("model response exceeded 8 MiB")
         data = json.loads(raw.decode("utf-8"), object_pairs_hook=_unique)
     except (
         http.client.HTTPException,
@@ -100,9 +133,9 @@ def _post(endpoint, suffix, headers, body, timeout):
         RecursionError,
         OverflowError,
     ):
-        raise RuntimeError("model request failed or returned invalid JSON") from None
+        raise ProviderError("model request failed or returned invalid JSON") from None
     if not isinstance(data, dict) or data.get("error") is not None:
-        raise RuntimeError("model API returned an error or invalid response")
+        raise ProviderError("model API returned an error or invalid response")
     return data
 
 
@@ -117,12 +150,36 @@ def _count(usage, key, *extras):
     return sum(values)
 
 
+_CUT = {"length", "max_tokens", "MAX_TOKENS", "model_context_window_exceeded"}
+_REFUSED = {
+    "refusal",
+    "content_filter",
+    "SAFETY",
+    "RECITATION",
+    "BLOCKLIST",
+    "PROHIBITED_CONTENT",
+    "SPII",
+}
+
+
+def _unfinished(reason, **tokens):
+    """Tell an outcome of the model from a response that cannot be trusted."""
+    if reason in _CUT:
+        return UnfinishedAnswer("the answer was cut off at a token limit", tokens)
+    if reason in _REFUSED:
+        return UnfinishedAnswer("the model refused or its answer was blocked", tokens)
+    if isinstance(reason, str) and re.fullmatch(r"[A-Za-z_]{1,40}", reason):
+        return ProviderError(f"the model stopped with {reason}")
+    return ProviderError("incomplete or invalid model response")
+
+
 def _parse(provider, data):
     usage = data.get("usage")
     if provider == "anthropic":
-        if data.get("stop_reason", "end_turn") not in {"end_turn", "stop_sequence"}:
-            raise ValueError()
-        text = "".join(p["text"] for p in data["content"] if p["type"] == "text")
+        reason = data.get("stop_reason", "end_turn")
+        done = reason in {"end_turn", "stop_sequence"}
+        parts = data["content"]
+        text = "".join(p["text"] for p in parts if p["type"] == "text")
         inputs = _count(
             usage,
             "input_tokens",
@@ -131,32 +188,45 @@ def _parse(provider, data):
         )
         outputs = _count(usage, "output_tokens")
     elif provider == "gemini":
-        (candidate,) = data["candidates"]
-        if candidate.get("finishReason", "STOP") != "STOP":
-            raise ValueError()
-        text = "".join(
-            p["text"] for p in candidate["content"]["parts"] if not p.get("thought")
-        )
         usage = data.get("usageMetadata")
         inputs = _count(usage, "promptTokenCount")
         outputs = _count(usage, "candidatesTokenCount", "thoughtsTokenCount")
+        blocked = (data.get("promptFeedback") or {}).get("blockReason")
+        if blocked and not data.get("candidates"):
+            raise _unfinished(blocked, input_tokens=inputs, output_tokens=outputs)
+        (candidate,) = data["candidates"]
+        reason = candidate.get("finishReason", "STOP")
+        done = reason == "STOP"
+        # A blocked or truncated candidate may have no content at all.
+        parts = candidate["content"]["parts"] if done else ()
+        text = "".join(p["text"] for p in parts if not p.get("thought"))
     elif provider == "ollama":
-        if data.get("done") is not True or data.get("done_reason", "stop") != "stop":
+        if data.get("done") is not True:
             raise ValueError()
+        reason = data.get("done_reason", "stop")
+        done = reason == "stop"
         text = data["message"]["content"]
         inputs = _count(data, "prompt_eval_count")
         outputs = _count(data, "eval_count")
     else:
         (choice,) = data["choices"]
-        if choice.get("finish_reason", "stop") != "stop" or choice["message"].get(
-            "refusal"
-        ):
-            raise ValueError()
-        text = choice["message"]["content"]
+        reason = choice.get("finish_reason", "stop")
+        if choice["message"].get("refusal"):
+            reason = "refusal"
+        done = reason == "stop"
+        # The content is null after a refusal.
+        text = choice["message"]["content"] if done else ""
         inputs = _count(usage, "prompt_tokens")
         outputs = _count(usage, "completion_tokens")
-    if not isinstance(text, str) or not text:
+    if not isinstance(text, str):
         raise ValueError()
+    if not done:
+        raise _unfinished(reason, input_tokens=inputs, output_tokens=outputs)
+    if not text:
+        raise UnfinishedAnswer(
+            "the model returned no text",
+            dict(input_tokens=inputs, output_tokens=outputs),
+        )
     return {"text": text, "input_tokens": inputs, "output_tokens": outputs}
 
 
@@ -171,8 +241,9 @@ def _prepare(
     max_tokens: int = 1024,
     temperature: float | None = None,
     system: str | None = None,
+    retries: int = 0,
 ) -> tuple:
-    """Return text and token counts. A missing counter stays None. No retries."""
+    """Check the settings and build one request."""
     if not isinstance(provider, str) or provider not in _DEFAULTS:
         raise ValueError("unsupported provider")
     if not isinstance(model, str) or not model.strip() or not isinstance(prompt, str):
@@ -183,6 +254,8 @@ def _prepare(
         raise ValueError("timeout must be positive and at most one day")
     if type(max_tokens) is not int or max_tokens < 1:
         raise ValueError("max_tokens must be a positive integer")
+    if type(retries) is not int or not 0 <= retries <= 20:
+        raise ValueError("retries must be an integer from 0 to 20")
     if temperature is not None and (
         type(temperature) not in (int, float) or not 0 <= temperature <= 2
     ):
@@ -229,7 +302,7 @@ def _prepare(
             body["max_completion_tokens" if provider == "openai" else "max_tokens"] = (
                 max_tokens
             )
-    return endpoint, suffix, headers, body, timeout
+    return (endpoint, suffix, headers, body, timeout), retries
 
 
 def validate(**options):
@@ -254,9 +327,14 @@ def generate(
     max_tokens: int = 1024,
     temperature: float | None = None,
     system: str | None = None,
+    retries: int = 0,
 ) -> dict:
-    """Return one generation and its reported counters. No retries."""
-    args = _prepare(
+    """Return one generation and its reported counters.
+
+    A missing counter stays None. With retries, a request that the service
+    declined with HTTP 429 or 529 is repeated after a pause. Nothing else is.
+    """
+    args, retries = _prepare(
         prompt,
         provider=provider,
         model=model,
@@ -266,12 +344,13 @@ def generate(
         max_tokens=max_tokens,
         temperature=temperature,
         system=system,
+        retries=retries,
     )
-    data = _post(*args)
+    data = _request(args, retries)
     try:
         return _parse(provider, data)
     except (KeyError, AttributeError, TypeError, ValueError):
-        raise RuntimeError("incomplete or invalid model response") from None
+        raise ProviderError("incomplete or invalid model response") from None
 
 
 def grade(prompt: str, *, expected, output: str, **kwargs) -> dict:
@@ -296,5 +375,5 @@ def grade(prompt: str, *, expected, output: str, **kwargs) -> dict:
     result = generate(evidence, **kwargs)
     verdict = result["text"].strip()
     if verdict not in {"0", "1"}:
-        raise RuntimeError("judge did not return a binary verdict")
+        raise ProviderError("judge did not return a binary verdict")
     return {**result, "score": int(verdict)}

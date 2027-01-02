@@ -10,7 +10,7 @@ import re
 import subprocess
 import tempfile
 
-from ..data import index, key
+from ..data import ProviderError, index, key
 
 
 def _unique(pairs):
@@ -281,19 +281,19 @@ def runner(
                     stderr=subprocess.DEVNULL,
                 )
             except (OSError, subprocess.TimeoutExpired):
-                raise RuntimeError("Promptfoo unavailable or timed out") from None
+                raise ProviderError("Promptfoo unavailable or timed out") from None
             if result.returncode not in (0, 100):
-                raise RuntimeError(f"Promptfoo failed with status {result.returncode}")
+                raise ProviderError(f"Promptfoo failed with status {result.returncode}")
             try:
                 rows = load(output)
             except (OSError, ValueError):
-                raise RuntimeError("invalid or ungraded Promptfoo result") from None
+                raise ProviderError("invalid or ungraded Promptfoo result") from None
             if (
                 len(rows) != 1
                 or any(rows[0][field] != value for field, value in variables.items())
                 or rows[0]["score"] != int(result.returncode == 0)
             ):
-                raise RuntimeError(
+                raise ProviderError(
                     "Promptfoo result does not match request or exit status"
                 )
             if with_metrics:

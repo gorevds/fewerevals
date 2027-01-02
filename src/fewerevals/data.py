@@ -18,6 +18,18 @@ FORMATS = (
 )
 
 
+class ProviderError(RuntimeError):
+    """A failed request. Its text never includes prompts, answers or keys."""
+
+
+class UnfinishedAnswer(ProviderError):
+    """The model answered, but refused, was cut off or returned no text."""
+
+    def __init__(self, message, tokens):
+        super().__init__(message)
+        self.tokens = tokens
+
+
 def strict_json(text):
     def unique(pairs):
         obj = {}
@@ -41,6 +53,18 @@ def bit(v):
     return v
 
 
+def grade(row, field):
+    """Read one grade. An error names the case but never shows its content."""
+    return _grade(row.get(field), f"Task {row['task']}, id {row['id']}: {field}")
+
+
+def _grade(value, name):
+    if type(value) is int and value in (0, 1):
+        return value
+    problem = "is missing" if value in (None, "") else "must be 0 or 1"
+    raise ValueError(f"{name} {problem}")
+
+
 def key(row):
     if not isinstance(row, dict):
         raise ValueError("Expected objects with task and id")
@@ -54,10 +78,13 @@ def key(row):
 
 def index(rows):
     out = {}
-    for row in rows:
-        k = key(row)
+    for number, row in enumerate(rows, 1):
+        try:
+            k = key(row)
+        except ValueError as exc:
+            raise ValueError(f"Record {number}: {exc}") from None
         if k in out:
-            raise ValueError("Duplicate (task,id) pair")
+            raise ValueError(f"Duplicate (task,id) pair: {k[0]}, {k[1]}")
         out[k] = dict(row)
     if not out:
         raise ValueError("Empty evaluation")
@@ -67,7 +94,16 @@ def index(rows):
 def pair(old_records, new_records):
     old, new = index(old_records), index(new_records)
     if old.keys() != new.keys():
-        raise ValueError("Mismatched experiment rosters")
+        sides = []
+        for name, here, there in (("old", old, new), ("new", new, old)):
+            only = [k for k in here if k not in there]
+            if only:
+                task, id = only[0]
+                sides.append(
+                    f"{len(only):,} only in the {name} results, "
+                    f"first task {task}, id {id}"
+                )
+        raise ValueError("The two result sets differ: " + "; ".join(sides))
     result = []
     for k, a in old.items():
         b = new[k]
@@ -78,9 +114,11 @@ def pair(old_records, new_records):
                 and json.dumps(a[col], sort_keys=True, allow_nan=False)
                 != json.dumps(b[col], sort_keys=True, allow_nan=False)
             ):
-                raise ValueError(f"{col} changed for a matched ID")
+                raise ValueError(
+                    f"Task {k[0]}, id {k[1]}: {col} differs between the result sets"
+                )
         r = {c: a[c] for c in ("task", "id", "input", "expected") if c in a}
-        r.update(old=bit(a.get("score")), candidate=bit(b.get("score")))
+        r.update(old=grade(a, "score"), candidate=grade(b, "score"))
         r.update(
             {
                 col: b[col]
@@ -90,6 +128,59 @@ def pair(old_records, new_records):
         )
         result.append(r)
     return result
+
+
+def _csv(stream, score_key, required):
+    reader = csv.DictReader(stream, strict=True)
+    try:
+        names = reader.fieldnames
+        if not names or len(set(names)) != len(names):
+            raise ValueError("Missing or repeated CSV headers")
+        for name in required:
+            if name not in names:
+                raise ValueError(
+                    f"The CSV header has no column {name}. Separate columns with commas"
+                )
+        rows = []
+        for row in reader:
+            line = f"CSV line {reader.reader.line_num}"
+            if None in row or None in row.values():
+                raise ValueError(f"{line} does not have {len(names)} columns")
+            for c in ("old", "candidate", "score", score_key):
+                if c in row and row[c] in ("0", "1"):
+                    row[c] = int(row[c])
+            for c, number in (
+                ("cost", float),
+                ("latency_ms", float),
+                ("input_tokens", int),
+                ("output_tokens", int),
+            ):
+                if row.get(c) == "":
+                    del row[c]
+                elif c in row:
+                    try:
+                        row[c] = number(row[c])
+                    except ValueError:
+                        raise ValueError(f"{line}: {c} is not a number") from None
+            rows.append(row)
+    except csv.Error as exc:
+        raise ValueError(f"CSV line {reader.reader.line_num}: {exc}") from exc
+    return rows
+
+
+def _lines(stream):
+    rows = []
+    for number, line in enumerate(stream, 1):
+        if line.strip():
+            try:
+                rows.append(strict_json(line))
+            except json.JSONDecodeError as exc:
+                raise ValueError(
+                    f"Line {number}, column {exc.colno}: {exc.msg}"
+                ) from None
+            except ValueError as exc:
+                raise ValueError(f"Line {number}: {exc}") from None
+    return rows
 
 
 def load(path, format="auto", *, score_key=None, task=None):
@@ -108,35 +199,14 @@ def load(path, format="auto", *, score_key=None, task=None):
         )
     with path.open(encoding="utf-8-sig", newline="") as f:
         if format == "csv":
-            reader = csv.DictReader(f, strict=True)
-            if not reader.fieldnames or len(set(reader.fieldnames)) != len(
-                reader.fieldnames
-            ):
-                raise ValueError("Missing or repeated CSV headers")
-            rows = list(reader)
-            for row in rows:
-                if None in row or None in row.values():
-                    raise ValueError("Inconsistent CSV width")
-                for c in ("old", "candidate", "score", score_key):
-                    if c in row and row[c] in ("0", "1"):
-                        row[c] = int(row[c])
-                for c, t in (
-                    ("cost", float),
-                    ("latency_ms", float),
-                    ("input_tokens", int),
-                    ("output_tokens", int),
-                ):
-                    if row.get(c) == "":
-                        del row[c]
-                    elif c in row:
-                        row[c] = t(row[c])
+            rows = _csv(f, score_key, ("id",) if task is not None else ("task", "id"))
         elif format == "json":
             rows = strict_json(f.read())
         else:
-            rows = [strict_json(line) for line in f if line.strip()]
+            rows = _lines(f)
     if not isinstance(rows, list) or any(not isinstance(z, dict) for z in rows):
         raise ValueError("Expected an array of cases")
-    for row in rows:
+    for number, row in enumerate(rows, 1):
         if format == "reliagate":
             if (
                 "task_id" not in row
@@ -145,7 +215,9 @@ def load(path, format="auto", *, score_key=None, task=None):
                 or row["attempt"] < 0
                 or not isinstance(row.get("metadata", {}), dict)
             ):
-                raise ValueError("Require decided Reliagate trial records")
+                raise ValueError(
+                    f"Record {number}: Require decided Reliagate trial records"
+                )
             row.update(
                 task=row["task_id"], id=str(row["attempt"]), score=int(row["success"])
             )
@@ -154,7 +226,7 @@ def load(path, format="auto", *, score_key=None, task=None):
         if score_key is not None:
             if "candidate" in row or "old" in row:
                 raise ValueError("Use score_key only with single-experiment exports")
-            row["score"] = bit(row.get(score_key))
+            row["score"] = _grade(row.get(score_key), f"Record {number}: {score_key}")
     return list(index(rows).values())
 
 

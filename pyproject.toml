@@ -1,14 +1,32 @@
 [build-system]
-requires = ["setuptools>=65","wheel"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "fewerevals"
-version = "2.0.0rc4"
+version = "2.0.0rc5"
 description = "Budgeted AI regression checks for paired items and repeated trials"
 readme = "README.md"
 requires-python = ">=3.10"
+license = "MIT-0"
+license-files = ["LICENSE"]
+authors = [{name = "Dmitrii Gorev"}]
+keywords = ["ai-evaluation","llm","regression-testing","sequential-testing","multiple-testing"]
+classifiers = [
+  "Development Status :: 4 - Beta",
+  "Environment :: Console",
+  "Intended Audience :: Developers",
+  "Intended Audience :: Science/Research",
+  "Operating System :: OS Independent",
+  "Programming Language :: Python :: 3",
+  "Topic :: Scientific/Engineering :: Artificial Intelligence",
+  "Topic :: Software Development :: Testing",
+]
 dependencies = []
+[project.urls]
+Homepage = "https://fewerevals.gorev.space/"
+Source = "https://github.com/gorevds/fewerevals"
+Issues = "https://github.com/gorevds/fewerevals/issues"
 [project.scripts]
 fewerevals = "fewerevals.cli:main"
 fewerevals-csv = "fewerevals.dispatch:main"
@@ -24,6 +42,8 @@ test = ["pytest>=8"]
 where = ["src"]
 [tool.setuptools.package-data]
 fewerevals = ["*.html","*.json","*.yml"]
+[tool.ruff.lint]
+select = ["E9","F"]
 [tool.pytest.ini_options]
 pythonpath = ["src"]
 testpaths = ["tests"]

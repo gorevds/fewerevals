@@ -2,7 +2,7 @@
 
 from collections import defaultdict, Counter
 import json
-from .data import index, bit, strict_json
+from .data import UnfinishedAnswer, bit, grade, index, strict_json
 from .core import DEPENDENCE, DISCRETE
 from .runtime import run, EXACT, RANK
 from .metrics import compare
@@ -34,8 +34,14 @@ def score(output, expected, method="exact"):
     raise ValueError("Use exact, contains or json")
 
 
-def model_callback(model, *, grader="exact", judge=None):
-    """Only explicit calls submit prompts. Return token totals for generation and scoring."""
+def model_callback(model, *, grader="exact", judge=None, unfinished="stop"):
+    """Only explicit calls submit prompts. Return token totals for generation and scoring.
+
+    A refused, truncated or empty answer stops the audit by default. With
+    unfinished="fail" it counts as a failure. An unfinished verdict always stops.
+    """
+    if unfinished not in ("stop", "fail"):
+        raise ValueError("unfinished must be stop or fail")
     from .connectors import models
 
     def callback(row):
@@ -44,7 +50,12 @@ def model_callback(model, *, grader="exact", judge=None):
             prompt = json.dumps(
                 prompt, ensure_ascii=False, sort_keys=True, allow_nan=False
             )
-        answer = models.generate(prompt, **model)
+        try:
+            answer = models.generate(prompt, **model)
+        except UnfinishedAnswer as exc:
+            if unfinished == "stop":
+                raise
+            return dict(exc.tokens, score=0)
         result = {k: answer[k] for k in ("input_tokens", "output_tokens")}
         if judge is None:
             result["score"] = score(answer["text"], row["expected"], grader)
@@ -67,8 +78,8 @@ def model_callback(model, *, grader="exact", judge=None):
 def analyze(cases, **options):
     a, b = defaultdict(list), defaultdict(list)
     for (name, _), row in index(cases).items():
-        a[name].append(bit(row.get("old")))
-        b[name].append(bit(row.get("candidate")))
+        a[name].append(grade(row, "old"))
+        b[name].append(grade(row, "candidate"))
     return compare(a, b, **options)
 
 
@@ -106,7 +117,7 @@ def benchmark(
     if paper:
         rules = (*rules, *DISCRETE)
     if dependence == "marginal-grid":
-        # L.8 has no closed Simes grid. Keep this explicit in the results.
+        # The paper has no grid correction for closed Simes. Keep this explicit in the results.
         closed_dependence = "marginal"
     else:
         closed_dependence = dependence
@@ -261,8 +272,8 @@ def sensitivity(
     # Calculate the reference separately from all stopping logic.
     rows = defaultdict(list)
     for r in bank:
-        bit(r.get("old"))
-        bit(r.get("candidate"))
+        grade(r, "old")
+        grade(r, "candidate")
         rows[r["task"]].append(r)
     truth = set()
     losses = {}

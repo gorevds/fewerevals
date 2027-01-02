@@ -24,12 +24,14 @@ def endpoint(monkeypatch):
         def do_POST(self):
             data = self.rfile.read(int(self.headers["Content-Length"]))
             requests.append((self.path, self.headers, json.loads(data)))
-            status, body = replies.pop(0)
+            status, body, *extra = replies.pop(0)
             if status == 408:
                 time.sleep(0.1)
             self.send_response(status)
             if status == 307:
                 self.send_header("Location", "/another-request")
+            for name, value in extra:
+                self.send_header(name, value)
             self.end_headers()
             try:
                 self.wfile.write(
@@ -242,6 +244,157 @@ def test_bad_request_no_redirect_retry_or_leaks(endpoint, status, body):
     assert "synthetic-only" not in str(err.value)
     assert "private" not in str(err.value)
     assert len(requests) == 1
+
+
+CUT, REFUSED, EMPTY = "cut off at a token limit", "refused", "returned no text"
+
+
+@pytest.mark.parametrize(
+    "provider, body, message, tokens",
+    [
+        (
+            "openai",
+            {
+                "choices": [{"message": {"content": "pa"}, "finish_reason": "length"}],
+                "usage": {"prompt_tokens": 3, "completion_tokens": 9},
+            },
+            CUT,
+            (3, 9),
+        ),
+        (
+            "openai",
+            {"choices": [{"message": {"content": None, "refusal": "private"}}]},
+            REFUSED,
+            (None, None),
+        ),
+        ("vllm", chat(""), EMPTY, None),
+        (
+            "anthropic",
+            {
+                "content": [{"type": "thinking", "thinking": "private"}],
+                "stop_reason": "max_tokens",
+                "usage": {"input_tokens": 4, "output_tokens": 1024},
+            },
+            CUT,
+            (4, 1024),
+        ),
+        (
+            "anthropic",
+            {"content": [], "stop_reason": "refusal", "usage": {"input_tokens": 4}},
+            REFUSED,
+            (4, None),
+        ),
+        (
+            "gemini",
+            {"candidates": [{"finishReason": "MAX_TOKENS", "content": {}}]},
+            CUT,
+            (None, None),
+        ),
+        (
+            "gemini",
+            {"promptFeedback": {"blockReason": "SAFETY"}},
+            REFUSED,
+            (None, None),
+        ),
+        (
+            "ollama",
+            {"done": True, "done_reason": "length", "message": {"content": "pa"}},
+            CUT,
+            (None, None),
+        ),
+    ],
+)
+def test_unfinished_answers_stop_or_fail(endpoint, provider, body, message, tokens):
+    from fewerevals import run
+    from fewerevals.data import UnfinishedAnswer
+    from fewerevals.evaluate import model_callback
+
+    url, requests, replies = endpoint
+    options = dict(
+        provider=provider, model="test", base_url=url, api_key_env="TEST_MODEL_KEY"
+    )
+    replies.extend([(200, body)] * 3)
+    with pytest.raises(UnfinishedAnswer, match=message) as err:
+        models.generate("q", **options)
+    assert "private" not in str(err.value)
+    bank = [dict(task="t", id="1", input="q", expected="x", old=1)]
+    stopped = run(bank, model_callback(options), mode="paired")
+    assert stopped["decision"] == "INCONCLUSIVE" and message in stopped["reason"]
+    failed = run(bank, model_callback(options, unfinished="fail"), mode="paired")
+    assert failed["regressions"] == ["t"] and len(requests) == 3
+    if tokens:
+        assert (failed["input_tokens"], failed["output_tokens"]) == tokens
+
+
+@pytest.mark.parametrize(
+    "provider, body",
+    [
+        ("ollama", {"done": True, "done_reason": "load", "message": {"content": ""}}),
+        ("openai", {"choices": [{"message": {"content": "1"}, "finish_reason": None}]}),
+        ("openai", {"choices": [{"message": {"content": None}}]}),
+        ("anthropic", {"content": [], "stop_reason": "private prompt"}),
+        ("gemini", {"candidates": [{"finishReason": "OTHER", "content": {}}]}),
+        ("gemini", {"candidates": []}),
+    ],
+)
+def test_unclear_responses_never_count_as_failures(endpoint, provider, body):
+    from fewerevals import run
+    from fewerevals.evaluate import model_callback
+
+    url, _, replies = endpoint
+    replies.append((200, body))
+    options = dict(
+        provider=provider, model="test", base_url=url, api_key_env="TEST_MODEL_KEY"
+    )
+    bank = [dict(task="t", id="1", input="q", expected="x", old=1)]
+    report = run(bank, model_callback(options, unfinished="fail"), mode="paired")
+    assert report["decision"] == "INCONCLUSIVE"
+    assert "private" not in str(report)
+
+
+def test_unfinished_verdict_always_stops(endpoint):
+    from fewerevals import run
+    from fewerevals.evaluate import model_callback
+
+    url, _, replies = endpoint
+    replies.extend([(200, chat("answer")), (200, chat(""))])
+    options = dict(provider="vllm", model="test", base_url=url)
+    callback = model_callback(options, judge=options, unfinished="fail")
+    bank = [dict(task="t", id="1", input="q", expected="x", old=1)]
+    assert run(bank, callback, mode="paired")["decision"] == "INCONCLUSIVE"
+    with pytest.raises(ValueError, match="unfinished must be stop or fail"):
+        model_callback(options, unfinished="retry")
+
+
+def test_retries_only_for_declined_requests(endpoint, monkeypatch):
+    url, requests, replies = endpoint
+    waits = []
+    monkeypatch.setattr(models.time, "sleep", waits.append)
+    options = dict(provider="vllm", model="test", base_url=url)
+    replies.extend([(429, {}, ("Retry-After", "7")), (529, {}), (200, chat("4"))])
+    assert models.generate("q", retries=2, **options)["text"] == "4"
+    assert waits == [7, 2] and len(requests) == 3
+    assert requests[0][2] == requests[1][2] == requests[2][2]
+
+    replies.extend([(429, {})] * 3)
+    with pytest.raises(RuntimeError, match="HTTP 429"):
+        models.generate("q", retries=2, **options)
+    assert waits == [7, 2, 1, 2] and not replies
+
+    # Without the setting, after a long wait or another error nothing repeats.
+    for status, extra, retries in (
+        (429, [], 0),
+        (429, [("Retry-After", "3600")], 5),
+        (500, [], 5),
+        (503, [("Retry-After", "1")], 5),
+    ):
+        replies.append((status, {}, *extra))
+        with pytest.raises(RuntimeError, match=f"HTTP {status}"):
+            models.generate("q", retries=retries, **options)
+        assert not replies and len(waits) == 4
+    for bad in (-1, 21, True, 1.0, "2"):
+        with pytest.raises(ValueError, match="retries must be an integer"):
+            models.validate(retries=bad, **options)
 
 
 def test_timeout(endpoint):

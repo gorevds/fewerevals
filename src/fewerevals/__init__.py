@@ -15,8 +15,9 @@ from .calibration import effective_level
 from .data import load, pair, demo
 from .runtime import run
 from .metrics import compare
+from .preview import plan
 
-__version__ = "2.0.0rc4"
+__version__ = "2.0.0rc5"
 __all__ = [
     "DEPENDENCE",
     "PREFIX_RULES",
@@ -26,6 +27,7 @@ __all__ = [
     "demo",
     "run",
     "compare",
+    "plan",
     "Row",
     "Record",
     "Report",

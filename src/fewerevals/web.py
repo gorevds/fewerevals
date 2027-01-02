@@ -7,6 +7,8 @@ from tempfile import TemporaryDirectory
 import base64
 import json
 import secrets
+import socket
+import time
 import webbrowser
 import xml.etree.ElementTree as ET
 from .data import load, pair, demo
@@ -157,17 +159,39 @@ class Handler(BaseHTTPRequestHandler):
             kind="text/html",
         )
 
+    def refuse(self, body, code):
+        """Answer without using the request body, then discard it briefly.
+
+        Closing a socket with unread data can reset the connection before the
+        browser sees the answer, notably on Windows.
+        """
+        self.send(body, code)
+        self.close_connection = True
+        deadline = time.monotonic() + 2
+        try:
+            self.wfile.flush()
+            self.connection.shutdown(socket.SHUT_WR)
+            self.connection.settimeout(0.5)
+            while time.monotonic() < deadline and self.rfile.read1(65536):
+                pass
+        except OSError:
+            pass
+
     def do_POST(self):
         if (
             not self.matches("/run")
             or self.headers.get("Origin") != "http://" + self.server.local
             or self.headers.get_content_type() != "application/json"
         ):
-            return self.send("{}", 403)
+            return self.refuse("{}", 403)
         try:
             n = int(self.headers.get("Content-Length", "0"))
-            if not 0 < n <= 16000000:
-                raise ValueError("Request exceeds 16 MB")
+        except ValueError:
+            n = 0
+        if not 0 < n <= 16000000:
+            error = "Send a request body of at most 16 MB"
+            return self.refuse(json.dumps(dict(error=error)), 400)
+        try:
             payload = json.loads(self.rfile.read(n))
             if payload.get("configured"):
                 from .cli import execute

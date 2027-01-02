@@ -8,7 +8,7 @@ From a FewerEvals checkout, run `python3 start.py demo --paper --html comparison
 
 ## Compare the batch engine with the serial audit
 
-The [optional checker](../benchmarks/verify_paper.py) uses the paper’s ancillary files. Set `PAPER` to the extracted `anc` directory containing `checks/online.py` and `reproduction/groups.csv`. The two files are identical in manuscript versions 12.2 and 12.3, so the checker reports 12.2 for both.
+The [optional checker](../benchmarks/verify_paper.py) uses the paper’s ancillary files. Set `PAPER` to the extracted `anc` directory containing `checks/online.py` and `reproduction/groups.csv`. The checker accepts manuscript versions 12.2, 12.3 and 13.0. The calculations are identical. Version 13.0 renames Appendices J and L to A and B, which changed four comments in `online.py`.
 
 ```sh
 PAPER=/path/to/anc
@@ -36,7 +36,7 @@ exercise `marginal` and, on common designs, `marginal-grid`.
 | Two identical designs of length 3, all outcomes and common thresholds | 8,064 |
 | Four endings from Table 1 | 168 |
 | Section 4.2 in both row orders, at 0.1 and ±10⁻³⁰ around it | 180 |
-| All 40 coupled failure ranks in Appendix J.6 | 1,680 |
+| All 40 coupled failure ranks in Appendix A.6 | 1,680 |
 | All 2,048 outcomes for designs (3,1), (4,2) and (4,3) | 12,288 |
 | **Default total** | **39,660** |
 | **Total with the three optional banks** | **39,696** |

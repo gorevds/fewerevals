@@ -347,5 +347,79 @@ def test_reliagate_record_needs_a_task(tmp_path):
 
 @pytest.mark.parametrize("check", [analyze, benchmark, sensitivity])
 def test_missing_grades_are_reported_as_grades(check):
-    with pytest.raises(ValueError, match="grade must be integer"):
+    with pytest.raises(ValueError, match="Task a, id 1: old is missing"):
         check([dict(task="a", id="1", score=1)])
+
+
+@pytest.mark.parametrize(
+    "lines, message",
+    [
+        (["a,1,1,1", "a,2,1"], "CSV line 3 does not have 4 columns"),
+        (["a,1,1,1", 'a,"2,1,0'], "CSV line 3: unexpected end of data"),
+        (["a,1,1,1", "a,2,1,yes"], "Task a, id 2: candidate must be 0 or 1"),
+        (["a,1,1,1", "a,2,1,"], "Task a, id 2: candidate is missing"),
+        (["a,1,1,1", "a,2,1.0,1"], "Task a, id 2: old must be 0 or 1"),
+        (["a,1,1,1", "a,1,1,1"], "Duplicate (task,id) pair: a, 1"),
+    ],
+)
+def test_csv_errors_name_the_place(tmp_path, capsys, lines, message):
+    path = tmp_path / "cases.csv"
+    path.write_text("\n".join(["task,id,old,candidate", *lines]) + "\n")
+    assert main(["run", str(path)]) == 2
+    assert message in capsys.readouterr().err
+
+
+def test_csv_header_and_measurements(tmp_path):
+    path = tmp_path / "cases.csv"
+    path.write_text("task;id;old;candidate\na;1;1;1\n")
+    with pytest.raises(ValueError, match="no column task"):
+        load(path)
+    path.write_text("id,score\n1,1\n")
+    assert load(path, task="a")[0]["task"] == "a"
+    path.write_text("task,id,old,cost\na,1,1,secret answer\n")
+    with pytest.raises(ValueError) as error:
+        load(path)
+    assert str(error.value) == "CSV line 2: cost is not a number"
+
+
+@pytest.mark.parametrize(
+    "line, message",
+    [
+        ('{"task": "a", "id": 2, "old": 1}', "Record 2: Require printable"),
+        ('{"task": "a", "id": " 2", "old": 1}', "Record 2: Require printable"),
+        ('{"task": "a" "id": "2"}', "Line 3, column 14: Expecting ',' delimiter"),
+        ('{"task": "a", "task": "b"}', "Line 3: Repeated JSON key"),
+        ('{"task": "a", "id": "2", "old": NaN}', "Line 3: Invalid JSON number"),
+    ],
+)
+def test_json_lines_errors_name_the_place(tmp_path, line, message):
+    path = tmp_path / "cases.jsonl"
+    path.write_text('{"task": "a", "id": "1", "old": 1}\n\n' + line + "\n")
+    with pytest.raises(ValueError) as error:
+        load(path)
+    assert str(error.value).startswith(message)
+
+
+def test_two_exports_explain_how_they_differ(tmp_path, capsys):
+    old, new = tmp_path / "old.csv", tmp_path / "new.csv"
+    old.write_text("task,id,score,expected\na,1,1,x\na,2,1,x\na,3,1,x\n")
+    new.write_text("task,id,score,expected\na,1,1,x\nb,2,1,x\n")
+    args = ["run", old, "--new", new]
+    assert stopped(capsys, *args).strip() == (
+        "FewerEvals stopped: The two result sets differ: "
+        "2 only in the old results, first task a, id 2; "
+        "1 only in the new results, first task b, id 2"
+    )
+    new.write_text("task,id,score,expected\na,1,1,x\na,2,1,secret\na,3,1,x\n")
+    text = stopped(capsys, *args)
+    assert "Task a, id 2: expected differs between the result sets" in text
+    assert "secret" not in text
+
+
+def test_score_key_errors_name_the_record(tmp_path):
+    path = tmp_path / "old.csv"
+    path.write_text("task,id,exact\na,1,1\na,2,0.5\n")
+    with pytest.raises(ValueError, match="Record 2: exact must be 0 or 1"):
+        load(path, score_key="exact")
+    with pytest.raises(ValueError, match="Record 1: other is missing"):
+        load(path, score_key="other")

@@ -1,4 +1,4 @@
-"""Finite permutation laws, correction levels and v12.2 examples."""
+"""Finite permutation laws, correction levels and examples from the paper."""
 
 from collections import Counter
 from fractions import Fraction as Q

@@ -1,6 +1,6 @@
 """Finite null distributions and order corrections for prefix audits.
 
-See Section 4 and Appendices L.7–8 of the v12.2 regression audit paper.
+See Section 4 and Appendices B.7–8 of the regression audit paper, version 13.0.
 Every calculation uses only eligible row designs and the predeclared level.
 """
 
@@ -58,37 +58,46 @@ def _boundary(n, h):
     from .core import evidence
 
     # A running minimum is either 1 or the score of a success prefix.
-    # Compare integer ranks inside the path recurrence to avoid repeated
-    # large rational comparisons. Each rank has a witness F^x S^y F^(h-x).
+    # Integer keys at this scale preserve order and equality of the fractions.
     points = [[evidence(n, h, x + y, x) for y in range(1, n - h + 1)] for x in range(h)]
-    scores = sorted({Q(1)}.union(*points))
-    rank = {p: i for i, p in enumerate(scores)}
+    shift = 2 * max(
+        (p.denominator.bit_length() for row in points for p in row), default=1
+    )
+    keys = [[(p.numerator << shift) // p.denominator for p in row] for row in points]
+    table = {1 << shift: Q(1)}
+    for row, scale in zip(points, keys):
+        table.update(zip(scale, row))
+    order = sorted(table)
+    scores = [table[k] for k in order]
+    rank = {k: i for i, k in enumerate(order)}
 
+    # One integer stores a whole column. Its field j counts the prefixes whose
+    # minimum has rank at least j, and field 0 counts all of them. Each count
+    # is at most C(n, h), so fields of this width never overflow. Meeting a
+    # score of rank r clears every field above r.
+    denominator = comb(n, h)
+    size = (denominator.bit_length() + 7) // 8
+    width = 8 * size
     # At (x,y) the counts already in column y arrive from one fewer failure
     # and keep their minima. A new success comes from the updated column y-1.
-    columns = [{rank[1]: 1}] + [{} for _ in range(n - h)]
-    for row in points:
-        for y, point in enumerate(row, start=1):
-            bound = rank[point]
-            counts = columns[y]
-            for previous, paths in columns[y - 1].items():
-                current = min(bound, previous)
-                counts[current] = counts.get(current, 0) + paths
+    columns = [((1 << width * len(scores)) - 1) // ((1 << width) - 1)]
+    columns += [0] * (n - h)
+    for row in keys:
+        for y, key in enumerate(row, start=1):
+            kept = (1 << width * (rank[key] + 1)) - 1
+            columns[y] += columns[y - 1] & kept
 
     # At h-1 failures the next failure verifies the row without changing its
     # score. Each such prefix has exactly one continuation at H=h.
-    totals = [0] * len(scores)
-    for counts in columns:
-        for i, paths in counts.items():
-            totals[i] += paths
-    denominator = comb(n, h)
-    if sum(totals) != denominator or not all(totals):
+    packed = sum(columns).to_bytes(size * len(scores), "little")
+    above = [
+        int.from_bytes(packed[i : i + size], "little")
+        for i in range(0, len(packed), size)
+    ]
+    above.append(0)
+    if above[0] != denominator or any(a <= b for a, b in zip(above, above[1:])):
         raise ArithmeticError("Incomplete boundary distribution")
-    cumulative = [Q(0)]
-    count = 0
-    for paths in totals:
-        count += paths
-        cumulative.append(Q(count, denominator))
+    cumulative = [Q(denominator - count, denominator) for count in above]
     return (Q(0), *scores), tuple(cumulative)
 
 
@@ -114,7 +123,7 @@ def _harmonic(first, last):
 
 
 def marginal_level(m, beta, rule):
-    """A sufficient level for uniform, possibly dependent orders (L.7)."""
+    """A sufficient level for uniform, possibly dependent orders (B.7)."""
     _check_level(beta, rule)
     if type(m) is not int or m < 0:
         raise ValueError("Require a nonnegative integer count of eligible rows")
@@ -171,7 +180,7 @@ def _charges(design, m, level, calibrated):
 
 
 def grid_risks(design, m, level, rule):
-    """Exact worst risks for 1 through m heavy rows on a common design (L.8)."""
+    """Exact worst risks for 1 through m heavy rows on a common design (B.8)."""
     design, calibrated = _grid_args(design, m, level, rule)
     return tuple(
         Q(min(num, den), den) for num, den in _charges(design, m, level, calibrated)
