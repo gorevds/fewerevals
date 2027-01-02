@@ -3,6 +3,7 @@
 ## 2.0.0rc5
 
 - Release the library under MIT No Attribution (MIT-0). Add package metadata and a citation file.
+- Add `fewerevals plan` and `fewerevals.plan`. They forecast grades, orders and price from old results only, and show how often chance alone would list a task at the chosen `--drop`. The summary of a failed audit on repeated trials mentions this chance if it exceeds 5%.
 - Print a short summary or a comparison table on standard error, also for `sensitivity`. Standard output remains JSON.
 - Name the invalid option in error messages, for example `orders must be an integer of at least 1`. Name a missing optional package in `fewerevals rival`.
 - Require `input_price` and `output_price` together and say so.
