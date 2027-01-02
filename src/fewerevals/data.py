@@ -18,6 +18,18 @@ FORMATS = (
 )
 
 
+class ProviderError(RuntimeError):
+    """A failed request. Its text never includes prompts, answers or keys."""
+
+
+class UnfinishedAnswer(ProviderError):
+    """The model answered, but refused, was cut off or returned no text."""
+
+    def __init__(self, message, tokens):
+        super().__init__(message)
+        self.tokens = tokens
+
+
 def strict_json(text):
     def unique(pairs):
         obj = {}

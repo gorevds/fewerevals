@@ -8,9 +8,13 @@ from importlib.util import find_spec
 from importlib.resources import files
 from inspect import signature
 from pathlib import Path
+from contextlib import contextmanager
 import json
 import shutil
+import signal
 import sys
+import time
+from threading import current_thread, main_thread
 from . import __version__, load, pair, demo, run
 from .core import DEPENDENCE
 from .runtime import (
@@ -121,6 +125,13 @@ def parse():
             )
             p.add_argument(
                 "--checkpoint", type=Path, help="Ledger for resuming a live run"
+            )
+            p.add_argument(
+                "--resend",
+                action="store_true",
+                default=None,
+                help="Send requests again that failed or were interrupted. "
+                "Check their charges first",
             )
             p.add_argument(
                 "--rule",
@@ -427,7 +438,7 @@ def readconfig(path):
     return obj
 
 
-def execute(settings, *, live=False):
+def execute(settings, *, live=False, progress=None):
     """Only trusted control-plane settings enter here. Input records cannot select a provider."""
     cfg = dict(settings)
     if cfg.get("rule") in RANK + SEQUENTIAL + ("full",) and "orders" in cfg:
@@ -479,6 +490,7 @@ def execute(settings, *, live=False):
             grader = cfg.pop("grader", "exact")
             if grader not in ("exact", "contains", "json"):
                 raise ValueError("Invalid grader")
+            unfinished = cfg.pop("unfinished", "stop")
             if (
                 not isinstance(model, dict)
                 or judge is not None
@@ -497,16 +509,29 @@ def execute(settings, *, live=False):
             if judge is None:
                 for r in rows:
                     score("", r["expected"], grader)
-            fn = model_callback(model, grader=grader, judge=judge)
-            provider_id = [model, grader, judge]
+            fn = model_callback(
+                model, grader=grader, judge=judge, unfinished=unfinished
+            )
+            # Retries cannot change a grade, so a checkpoint may add them later.
+            provider_id = [
+                part
+                if part is None
+                else {k: v for k, v in part.items() if k != "retries"}
+                for part in (model, judge)
+            ]
+            provider_id.insert(1, grader)
+            # Keep the identity of checkpoints made before this option.
+            if unfinished != "stop":
+                provider_id.append({"unfinished": unfinished})
         cfg["version"] = _digest([provider_id, cfg.get("version")])
     elif judge:
         raise ValueError("A judge requires a candidate model")
-    unused = cfg.keys() - (signature(run).parameters.keys() - {"cases", "candidate"})
+    known = signature(run).parameters.keys() - {"cases", "candidate", "progress"}
+    unused = cfg.keys() - known
     if unused:
         raise ValueError("Unknown or unused settings: " + ", ".join(sorted(unused)))
     try:
-        return run(rows, fn, **cfg)
+        return run(rows, fn, progress=progress, **cfg)
     except OSError as exc:
         if cfg.get("checkpoint") is None:
             raise
@@ -516,6 +541,38 @@ def execute(settings, *, live=False):
             "Checkpoint storage failed. Check free space and permissions. "
             "Reconcile pending requests before retrying."
         ) from exc
+
+
+def _progress(pause=3):
+    """Print the state of a live run on standard error every few seconds."""
+    last = None
+
+    def show(order, received, requested):
+        nonlocal last
+        now = time.monotonic()
+        if last is not None and now - last < pause:
+            return
+        last = now
+        print(
+            f"Order {order}: {received} of {requested} grades received.",
+            file=sys.stderr,
+            flush=True,
+        )
+
+    return show
+
+
+@contextmanager
+def _graceful_stop(live):
+    """Treat a termination request like Ctrl-C, so received grades are saved."""
+    if not live or current_thread() is not main_thread():
+        yield
+        return
+    previous = signal.signal(signal.SIGTERM, signal.default_int_handler)
+    try:
+        yield
+    finally:
+        signal.signal(signal.SIGTERM, previous)
 
 
 def publish(platform, report, project, run_name, upload):
@@ -678,7 +735,8 @@ def command(a):
             [a.config, cfg.get("file"), cfg.get("new"), cfg.get("promptfoo")],
             outputs + [cfg.get("checkpoint")],
         )
-        report = execute(cfg, live=a.live)
+        with _graceful_stop(a.live):
+            report = execute(cfg, live=a.live, progress=_progress())
     else:
         if not a.file and (a.new or a.action == "compare"):
             raise ValueError("Provide input data")
@@ -726,7 +784,10 @@ def command(a):
 def main(argv=None):
     try:
         return command(parse().parse_args(argv)) or 0
-    except (KeyboardInterrupt, BrokenPipeError):
+    except BrokenPipeError:
+        return 2
+    except KeyboardInterrupt:
+        print("FewerEvals interrupted.", file=sys.stderr)
         return 2
     except Exception as e:
         msg = (
